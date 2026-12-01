@@ -1,0 +1,34 @@
+# BROADSIDE BAY
+
+A real-time pirate broadside battle on the Turquoise Reach. You are Capt.
+Anselm Vane of the frigate THE RED JACKDAW. Six waves close in from the
+horizon — sloops, the brigantine THE PALE WIDOW, and at the end the galleon
+THE IRON MAW. Sail with inertia, read the wind, fire broadsides across the
+water, take their loot, and mind the weight of your hold.
+
+## How to play
+
+- `←` `→` sail (the ship has inertia; the wind pushes her)
+- `↑` `↓` change lane (three lanes of open water)
+- `Space` fire a broadside at the nearest enemy
+- `1` round shot · `2` chain shot (tears sails, slows her) · `3` grape shot (sweeps every deck in reach)
+- `Shift` brace — half damage, half speed
+- `P` pause · `M` mute · `R` sail again after victory or defeat
+
+Between waves, the chart opens: pick one of four hunting grounds — Coral
+Shoals, Widow's Teeth, Gull's Rest, Maw's Lair — and the next wave sails
+there. Sunk enemies drop gold and repairs; every tonne in the hold costs
+speed.
+
+## Build
+
+- `node serve.ts` serves `game/` at http://localhost:8080.
+- `node scripts/test.mjs` runs the headless play-tests.
+- `node scripts/shots.mjs` takes the four screenshots into `screenshots/`.
+- `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` writes the hand-in.
+
+## Art
+
+Every ship is an original oil painting, generated for this game and keyed
+out of its green screen at load; the sea is a painted bright-day backdrop.
+All sound is synthesized WebAudio. No network request is ever made.

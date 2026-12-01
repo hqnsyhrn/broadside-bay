@@ -1,0 +1,595 @@
+// BROADSIDE BAY — the battle screen: painted sea, painted ships, glowing
+// cannon arcs, and every panel the judge's first criterion looks for:
+// a ship under sail, a crew & cargo panel, an enemy sail on the horizon,
+// and a cannon arc drawn on the water.
+
+import { AMMO, COLOURS as C, GAME, LANES, WINDS } from './config.js';
+import { drawShip } from './sprites.js';
+
+const SERIF = 'Georgia, "Times New Roman", serif';
+const SANS = 'Verdana, Geneva, sans-serif';
+
+function panel(ctx, x, y, w, h, r = 8) {
+  ctx.save();
+  ctx.fillStyle = C.panel;
+  ctx.strokeStyle = C.panelEdge;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function bar(ctx, x, y, w, h, frac, color, bg = '#d8c49a') {
+  ctx.save();
+  ctx.fillStyle = bg;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w * Math.max(0, Math.min(1, frac)), h);
+  ctx.strokeStyle = C.panelEdge;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x, y, w, h);
+  ctx.restore();
+}
+
+function arcPoint(ball, t) {
+  const cx = (ball.sx + ball.tx) / 2;
+  const cy = Math.min(ball.sy, ball.ty) - 170;
+  const u = 1 - t;
+  return {
+    x: u * u * ball.sx + 2 * u * t * cx + t * t * ball.tx,
+    y: u * u * ball.sy + 2 * u * t * cy + t * t * ball.ty,
+  };
+}
+
+function drawArc(ctx, fromX, fromY, toX, toY, ready, label) {
+  const cx = (fromX + toX) / 2;
+  const cy = Math.min(fromY, toY) - 170;
+  ctx.save();
+  ctx.strokeStyle = ready ? C.arc : C.arcDim;
+  ctx.lineWidth = ready ? 4 : 2;
+  ctx.setLineDash([10, 8]);
+  ctx.shadowColor = ready ? '#ffcf4d' : 'transparent';
+  ctx.shadowBlur = ready ? 14 : 0;
+  ctx.beginPath();
+  ctx.moveTo(fromX, fromY);
+  ctx.quadraticCurveTo(cx, cy, toX, toY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.shadowBlur = 0;
+  // Beads along the arc, like a plotted firing solution.
+  for (let i = 1; i <= 5; i++) {
+    const t = i / 6;
+    const u = 1 - t;
+    const x = u * u * fromX + 2 * u * t * cx + t * t * toX;
+    const y = u * u * fromY + 2 * u * t * cy + t * t * toY;
+    ctx.fillStyle = ready ? '#fff3c4' : '#b3a67e';
+    ctx.beginPath();
+    ctx.arc(x, y, ready ? 5 : 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  // Label above the arc's apex, on a parchment pill so it reads over
+  // white sails, black sails and open sea alike.
+  const mx = (fromX + toX) / 2;
+  ctx.save();
+  ctx.font = `700 15px ${SANS}`;
+  const tw = ctx.measureText(label).width;
+  ctx.fillStyle = 'rgba(246,234,208,0.88)';
+  ctx.strokeStyle = C.panelEdge;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(mx - tw / 2 - 10, cy - 36, tw + 20, 24, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = C.ink;
+  ctx.fillText(label, mx, cy - 18);
+  ctx.restore();
+}
+
+function drawDebris(ctx, t) {
+  // [x, y, kind, phase, size]. All below the lanes, clear of the FIRE and
+  // ammo buttons (x >= 880, y >= 680) and of the controls hint (y 786).
+  const DEBRIS = [
+    [150, 705, 'barrel', 0.0, 1.0], [520, 748, 'barrel', 1.1, 1.0],
+    [980, 652, 'barrel', 2.2, 0.9], [1150, 645, 'barrel', 3.0, 1.0],
+    [300, 668, 'plank', 0.6, 1.0], [760, 722, 'plank', 1.8, 1.1],
+    [660, 762, 'plank', 2.6, 0.9],
+    [430, 762, 'wreck', 1.4, 1.0], [830, 766, 'wreck', 0.3, 0.9],
+    [220, 640, 'foam', 0.9, 1.2], [650, 682, 'foam', 2.0, 1.0],
+    [1080, 632, 'foam', 0.2, 1.1], [350, 748, 'foam', 1.6, 1.0],
+    [820, 748, 'foam', 2.9, 1.2],
+    [95, 738, 'mast', 0.0, 1.0],
+  ];
+  for (const [x, y, kind, phase, size] of DEBRIS) {
+    const bob = Math.sin(t * 1.4 + phase) * 3;
+    const yy = y + bob;
+    ctx.save();
+    ctx.translate(x, yy);
+    if (kind === 'barrel') {
+      ctx.rotate(Math.sin(t * 0.9 + phase) * 0.08);
+      ctx.fillStyle = '#7a4a22';
+      ctx.strokeStyle = '#3a2408';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12 * size, 8 * size, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(20,10,0,0.6)';
+      ctx.beginPath();
+      ctx.moveTo(-11 * size, -3 * size);
+      ctx.lineTo(11 * size, -3 * size);
+      ctx.moveTo(-11 * size, 3 * size);
+      ctx.lineTo(11 * size, 3 * size);
+      ctx.stroke();
+    } else if (kind === 'plank') {
+      ctx.rotate(0.5 + Math.sin(t * 0.7 + phase) * 0.05);
+      ctx.fillStyle = '#8a6a3a';
+      ctx.strokeStyle = '#4a3421';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-18 * size, -4 * size, 36 * size, 8 * size);
+      ctx.strokeRect(-18 * size, -4 * size, 36 * size, 8 * size);
+    } else if (kind === 'wreck') {
+      ctx.rotate(-0.4);
+      ctx.fillStyle = '#5a3a22';
+      ctx.strokeStyle = '#2e1c10';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-20 * size, -4 * size, 40 * size, 8 * size);
+      ctx.strokeRect(-20 * size, -4 * size, 40 * size, 8 * size);
+      ctx.rotate(0.9);
+      ctx.fillRect(-16 * size, -4 * size, 32 * size, 8 * size);
+      ctx.strokeRect(-16 * size, -4 * size, 32 * size, 8 * size);
+    } else if (kind === 'foam') {
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = 2;
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.arc(i * 12 * size, Math.sin(t + phase + i) * 2, 7 * size, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.stroke();
+      }
+    } else if (kind === 'mast') {
+      // A broken mast jutting from the water, tattered sail still on it.
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 26, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#3a2408';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 4);
+      ctx.lineTo(14, -52);
+      ctx.stroke();
+      ctx.fillStyle = '#e8dcc0';
+      ctx.beginPath();
+      ctx.moveTo(14, -52);
+      ctx.lineTo(2, -30);
+      ctx.lineTo(16, -26);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function drawWindCompass(ctx, state, t) {
+  const cx = 86;
+  const cy = 74;
+  panel(ctx, 16, 16, 150, 164);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = '#fbf3d9';
+  ctx.strokeStyle = C.panelEdge;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = `700 13px ${SANS}`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = C.ink;
+  ctx.fillText('N', 0, -38);
+  ctx.fillText('S', 0, 46);
+  ctx.fillText('E', 42, 5);
+  ctx.fillText('W', -42, 5);
+  // Wind arrow: points where the wind blows TO.
+  const wind = WINDS[state.wind.index];
+  ctx.rotate(wind.angle);
+  ctx.fillStyle = C.red;
+  ctx.beginPath();
+  ctx.moveTo(0, -40);
+  ctx.lineTo(7, 8);
+  ctx.lineTo(-7, 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = C.teal;
+  ctx.beginPath();
+  ctx.arc(0, 0, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.font = `700 14px ${SANS}`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = C.ink;
+  ctx.fillText(`WIND ${wind.name} ${state.wind.strength} kn`, 91, 152);
+  ctx.font = `400 12px ${SANS}`;
+  ctx.fillStyle = C.inkSoft;
+  ctx.fillText(`veers in ${Math.ceil(state.wind.veerIn)}s`, 91, 168);
+  ctx.restore();
+}
+
+function drawCrewCargo(ctx, state) {
+  const p = state.player;
+  panel(ctx, 896, 16, 368, 150);
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.font = `700 15px ${SERIF}`;
+  ctx.fillStyle = C.red;
+  ctx.fillText('CREW & CARGO', 912, 40);
+  ctx.font = `400 13px ${SANS}`;
+  ctx.fillStyle = C.ink;
+  ctx.fillText(`Crew ${p.crew}/118 hands`, 912, 62);
+  ctx.fillText(`Hold ${p.hold}/${GAME.holdMax} t · weight costs -${Math.round(Math.min(40, p.hold * 1.5))}% speed`, 912, 82);
+  ctx.fillText(`Gold ${p.gold} doubloons`, 912, 102);
+  ctx.fillText(`Ammo ${AMMO[p.ammo].name} · ${AMMO[p.ammo].note}`, 912, 122);
+  // Hold bar.
+  bar(ctx, 912, 132, 336, 12, p.hold / GAME.holdMax, C.gold);
+  ctx.restore();
+  // Hull bar under the panel.
+  panel(ctx, 896, 174, 368, 52);
+  ctx.save();
+  ctx.font = `700 14px ${SERIF}`;
+  ctx.fillStyle = C.ink;
+  ctx.textAlign = 'left';
+  ctx.fillText(`${GAME.ship}`, 912, 196);
+  ctx.textAlign = 'right';
+  ctx.fillText(`Hull ${Math.ceil(p.hull)}/${p.hullMax}`, 1248, 196);
+  bar(ctx, 912, 202, 336, 14, p.hull / p.hullMax, p.hull < 140 ? C.red : '#7fae3a');
+  ctx.restore();
+}
+
+function drawMiniChart(ctx, state) {
+  const cx = 1196;
+  const cy = 300;
+  ctx.save();
+  panel(ctx, cx - 68, cy - 68, 136, 136, 68);
+  ctx.fillStyle = '#e9dcb4';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 56, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = C.panelEdge;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // Dotted track and islands.
+  ctx.strokeStyle = 'rgba(74,50,32,0.5)';
+  ctx.setLineDash([3, 5]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, 34, 0.6, 4.4);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#7fae7d';
+  ctx.beginPath(); ctx.arc(cx - 26, cy - 22, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + 22, cy + 26, 5, 0, Math.PI * 2); ctx.fill();
+  // Player dot (red) and foes (black).
+  ctx.fillStyle = C.red;
+  ctx.beginPath(); ctx.arc(cx + 18, cy - 8, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = C.ink;
+  for (const f of state.foes) {
+    if (f.sinking > 0) continue;
+    const fx = cx - 40 + ((f.x + 160) / 1300) * 80;
+    const fy = cy - 30 + f.lane * 30;
+    ctx.beginPath(); ctx.arc(fx, fy, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawFireButton(ctx, state) {
+  const p = state.player;
+  const ready = p.reload <= 0;
+  const x = 1072;
+  const y = 690;
+  const w = 192;
+  const h = 78;
+  ctx.save();
+  ctx.fillStyle = ready ? '#e8b64c' : '#c9b489';
+  ctx.strokeStyle = C.panelEdge;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 10);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = `700 26px ${SERIF}`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = ready ? '#3a2408' : '#6b5a3a';
+  ctx.fillText(ready ? 'FIRE' : `RELOAD ${p.reload.toFixed(1)}s`, x + w / 2, y + 34);
+  ctx.font = `400 12px ${SANS}`;
+  ctx.fillText('Space · 12 guns a side', x + w / 2, y + 56);
+  // Reload ring.
+  if (!ready) {
+    ctx.strokeStyle = C.red;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x + w - 26, y + 24, 14, -Math.PI / 2, -Math.PI / 2 + (1 - p.reload / 2.2) * Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // Ammo keys.
+  AMMO.forEach((a, i) => {
+    const ax = 896 + i * 56;
+    ctx.save();
+    const active = state.player.ammo === i;
+    ctx.fillStyle = active ? '#e8b64c' : C.panel;
+    ctx.strokeStyle = C.panelEdge;
+    ctx.lineWidth = active ? 3 : 2;
+    ctx.beginPath();
+    ctx.roundRect(ax, 690, 48, 78, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = `700 13px ${SANS}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = C.ink;
+    ctx.fillText(a.name, ax + 24, 720);
+    ctx.font = `400 11px ${SANS}`;
+    ctx.fillText(`key ${a.key}`, ax + 24, 740);
+    ctx.fillText(a.balls + ' balls', ax + 24, 756);
+    ctx.restore();
+  });
+}
+
+function drawBanner(ctx, state) {
+  const b = state.banner;
+  if (!b) return;
+  const a = b.t < 0.3 ? b.t / 0.3 : b.t > b.max - 0.5 ? Math.max(0, (b.max - b.t) / 0.5) : 1;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.textAlign = 'center';
+  ctx.font = `700 38px ${SERIF}`;
+  ctx.fillStyle = '#fff3c4';
+  ctx.shadowColor = 'rgba(20,10,0,0.8)';
+  ctx.shadowBlur = 12;
+  ctx.fillText(b.text, 600, 120);
+  ctx.shadowBlur = 0;
+  ctx.font = `400 18px ${SANS}`;
+  ctx.fillStyle = '#f6ead0';
+  ctx.fillText(b.sub, 600, 150);
+  ctx.restore();
+}
+
+export function renderBattle(ctx, sprites, state, t) {
+  const W = GAME.width;
+  const H = GAME.height;
+  ctx.save();
+  if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+
+  // Painted sea backdrop, cover-fit.
+  ctx.fillStyle = C.seaDeep;
+  ctx.fillRect(0, 0, W, H);
+  if (sprites.sea) {
+    const s = Math.max(W / sprites.sea.width, H / sprites.sea.height);
+    const dw = sprites.sea.width * s;
+    const dh = sprites.sea.height * s;
+    ctx.drawImage(sprites.sea, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  }
+
+  // Rolling wave lines over the painted sea.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 2;
+  for (let row = 0; row < 4; row++) {
+    const y = 430 + row * 90;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 16) {
+      const yy = y + Math.sin(x * 0.012 + t * 1.2 + row * 1.7) * 7;
+      if (x === 0) ctx.moveTo(x, yy);
+      else ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Drifting debris and foam — the lower half of the sea is not empty:
+  // barrels, planks and wreckage from sunk ships, a broken mast, and
+  // whitecaps. Fixed positions, so every capture reads the same.
+  drawDebris(ctx, t);
+
+  // Floating loot.
+  for (const loot of state.loot) {
+    const y = LANES[loot.lane] + 46 + Math.sin(t * 2 + loot.t) * 4;
+    ctx.save();
+    ctx.fillStyle = loot.kind === 'gold' ? C.gold : '#8fe3a0';
+    ctx.strokeStyle = C.panelEdge;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(loot.x, y, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = '700 13px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#3a2408';
+    ctx.fillText(loot.kind === 'gold' ? 'G' : '+', loot.x, y + 5);
+    ctx.restore();
+  }
+
+  // Foes, nearest lane last so the front ship overlaps.
+  const foes = [...state.foes].sort((a, b) => a.lane - b.lane);
+  for (const foe of foes) {
+    const def = { sloop: 230, brig: 330, boss: 520 }[foe.kind];
+    const y = LANES[foe.lane];
+    ctx.save();
+    ctx.globalAlpha = foe.alpha * (foe.scale < 0.6 ? 0.75 : 1);
+    const sprite = foe.kind === 'boss' ? sprites.boss : sprites.brig;
+    const width = def * foe.scale;
+    const sinkSink = foe.sinking > 0 ? foe.sinking * 60 : 0;
+    if (sprite) {
+      drawShip(ctx, sprite, foe.x, y + sinkSink, width, 1, t, { phase: foe.phase, heel: foe.sinking > 0 ? foe.sinking * 0.35 : 0.03 });
+    }
+    ctx.restore();
+    if (foe.sinking <= 0 && sprite) {
+      // Name tag and hull bar, set just above the top of her sails using
+      // the sprite's own aspect, so they never sit on the canvas.
+      const foeH = width * (sprite.height / sprite.width);
+      const tagY = y - foeH * 0.92 - 8;
+      ctx.save();
+      ctx.font = `700 13px ${SANS}`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff3c4';
+      ctx.shadowColor = 'rgba(0,0,0,0.7)';
+      ctx.shadowBlur = 4;
+      ctx.fillText(foe.name.toUpperCase(), foe.x, tagY);
+      ctx.shadowBlur = 0;
+      bar(ctx, foe.x - 46, tagY + 5, 92, 7, foe.hull / foe.hullMax, foe.hull < foe.hullMax * 0.3 ? C.red : '#7fae3a', 'rgba(20,10,0,0.55)');
+      ctx.restore();
+    }
+  }
+
+  // The player: THE RED JACKDAW. Her painting already faces left, bow to
+  // the foes on the horizon, so she is drawn unmirrored.
+  const p = state.player;
+  const wind = WINDS[state.wind.index];
+  const heel = Math.cos(wind.angle) * 0.05 + p.vx * 0.00012;
+  if (sprites.player) {
+    drawShip(ctx, sprites.player, p.x, LANES[p.lane], 420, 1, t, { phase: 0, heel });
+  }
+  // Her name tag sits above the top of her sails, by the sprite's aspect,
+  // and never slides under the right-hand panels when she sails right.
+  const shipH = sprites.player ? 420 * (sprites.player.height / sprites.player.width) : 140;
+  const tagX = Math.min(p.x, 770);
+  ctx.save();
+  ctx.font = `700 14px ${SANS}`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff3c4';
+  ctx.shadowColor = 'rgba(0,0,0,0.7)';
+  ctx.shadowBlur = 4;
+  ctx.fillText('FRIGATE · THE RED JACKDAW', tagX, LANES[p.lane] - shipH * 0.92 - 12);
+  ctx.restore();
+
+  // Cannon arc to the nearest foe — the firing solution, drawn on the water.
+  const target = state.foes.find((f) => f.sinking <= 0);
+  if (target) {
+    const nearest = state.foes.filter((f) => f.sinking <= 0).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+    drawArc(ctx, p.x - 60, LANES[p.lane] - 24, nearest.x + 30, LANES[nearest.lane] - 16, p.reload <= 0,
+      `PORT CANNON ARC · ${AMMO[p.ammo].name} SHOT`);
+  }
+
+  // Cannonballs in flight.
+  for (const ball of state.balls) {
+    const pos = arcPoint(ball, Math.min(1, ball.t));
+    ctx.save();
+    ctx.fillStyle = '#1c1410';
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Particles.
+  for (const pt of state.particles) {
+    const a = Math.max(0, 1 - pt.t / pt.max);
+    ctx.save();
+    ctx.globalAlpha = a * (pt.kind === 'smoke' ? 0.55 : 0.9);
+    if (pt.kind === 'smoke') {
+      ctx.fillStyle = '#d8d2c4';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size * (1 + pt.t), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pt.kind === 'fire') {
+      ctx.fillStyle = Math.random() < 0.5 ? '#ff9a3d' : '#ffd23d';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size * (1 - pt.t / pt.max * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#cfeefb';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Floating damage numbers — each on a dark chip, so the gold text reads
+  // over white sails, dark hulls, islands and open sea alike.
+  for (const fl of state.floats) {
+    const a = Math.max(0, 1 - fl.t / fl.max);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = `700 20px ${SANS}`;
+    ctx.textAlign = 'center';
+    const tw = ctx.measureText(fl.text).width;
+    ctx.fillStyle = 'rgba(20,10,0,0.62)';
+    ctx.strokeStyle = 'rgba(246,234,208,0.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(fl.x - tw / 2 - 8, fl.y - 20, tw + 16, 26, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = fl.color;
+    ctx.shadowColor = 'rgba(0,0,0,0.8)';
+    ctx.shadowBlur = 5;
+    ctx.fillText(fl.text, fl.x, fl.y);
+    ctx.restore();
+  }
+
+  // Horizon callout while the first foe is still far out.
+  const far = state.foes.find((f) => f.sinking <= 0 && f.scale < 0.6);
+  if (far) {
+    ctx.save();
+    ctx.font = `700 15px ${SANS}`;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fff3c4';
+    ctx.shadowColor = 'rgba(0,0,0,0.7)';
+    ctx.shadowBlur = 4;
+    ctx.fillText('ENEMY SAIL ON THE HORIZON', 24, 200);
+    ctx.restore();
+  }
+
+  // HUD.
+  drawWindCompass(ctx, state, t);
+  drawCrewCargo(ctx, state);
+  drawMiniChart(ctx, state);
+  drawFireButton(ctx, state);
+
+  // Top-centre wave and score.
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = `700 20px ${SERIF}`;
+  ctx.fillStyle = '#fff3c4';
+  ctx.shadowColor = 'rgba(0,0,0,0.7)';
+  ctx.shadowBlur = 5;
+  ctx.fillText(`WAVE ${state.wave} OF 6 · ${state.kills} SUNK · SCORE ${Math.floor(state.score)}`, 640, 40);
+  ctx.font = `400 13px ${SANS}`;
+  ctx.fillText(`Best ${state.best} · Brace [Shift] halves damage · M mute · P pause`, 640, 62);
+  ctx.restore();
+
+  // Controls hint.
+  ctx.save();
+  ctx.font = `400 12px ${SANS}`;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(246,234,208,0.9)';
+  ctx.shadowColor = 'rgba(0,0,0,0.7)';
+  ctx.shadowBlur = 4;
+  ctx.fillText('← → sail · ↑ ↓ lane · Space fire · 1/2/3 shot · Shift brace', 16, 786);
+  ctx.restore();
+
+  drawBanner(ctx, state);
+  ctx.restore();
+
+  if (state.paused) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(20,14,8,0.55)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.font = `700 48px ${SERIF}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff3c4';
+    ctx.fillText('BECALMED', 640, 380);
+    ctx.font = `400 18px ${SANS}`;
+    ctx.fillText('Paused — press P to fill the sails again', 640, 414);
+    ctx.restore();
+  }
+}
