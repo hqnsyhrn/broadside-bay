@@ -6,7 +6,7 @@
 // — which good is cheap there, which is dear. Pick one (click, or keys
 // 1-4) and the next wave sails to it, and the harbour of that ground waits.
 
-import { CHART_MAP, COLOURS as C, GAME, GOODS, GROUNDS, PORTS, WINDS, groundPos } from './config.js';
+import { CHART_MAP, COLOURS as C, GAME, GOODS, GROUNDS, MINOR_ISLES, PORTS, WINDS, groundPos } from './config.js';
 import { chartSpeedFactor, pricesForPort } from './state.js';
 import { drawShip } from './sprites.js';
 import { drawWaves, seaWind } from './waves.js';
@@ -17,8 +17,17 @@ const SANS = 'Verdana, Geneva, sans-serif';
 // The charted sea: the painted sea fills this window, and the islands,
 // the track, the wind arrows and the compass rose are drawn on it.
 const MAP = CHART_MAP;
-const CARD_W = 330;
-const CARD_H = 140;
+// The side rail on the right of the sea (x 900–1256): the wind panel on
+// top, then the four ground cards stacked — the sea stays visible
+// instead of buried under cards, and the rail names every port at once.
+const RAIL_X = 900;
+const RAIL_W = 356;
+const RAIL_CARD_H = 108;
+const RAIL_CARD_GAP = 8;
+const RAIL_CARD_Y0 = 232;
+// The uncharted band along the bottom of the sea: water no captain has
+// charted yet, with a legend that says to sail there and chart it.
+const BAND_H = 64;
 
 function panel(ctx, x, y, w, h, r = 8) {
   ctx.save();
@@ -36,19 +45,28 @@ function panel(ctx, x, y, w, h, r = 8) {
 function islandX(g) { return groundPos(g.id).x; }
 function islandY(g) { return groundPos(g.id).y; }
 
-function cardRect(g) {
-  const x = Math.max(MAP.x, Math.min(MAP.x + MAP.w - CARD_W, islandX(g) - CARD_W / 2));
-  const y = Math.min(islandY(g) + 36, MAP.y + MAP.h - CARD_H);
-  return { x, y, w: CARD_W, h: CARD_H };
+function railCardRect(i) {
+  return { x: RAIL_X, y: RAIL_CARD_Y0 + i * (RAIL_CARD_H + RAIL_CARD_GAP), w: RAIL_W, h: RAIL_CARD_H };
 }
 
-// The clickable ground: its island and its card, one box each — the boxes
-// never overlap, so a click always picks exactly one ground.
+// The clickable ground: her island on the sea and her card in the rail —
+// one box each, so a click on either marks her. The island box is the
+// ground's box in chartInfo: it never overlaps another ground's, so a
+// click always picks exactly one ground.
+function islandBox(g) {
+  const x = islandX(g);
+  const y = islandY(g);
+  return { x: x - 90, y: y - 90, w: 180, h: 180 };
+}
+
 export function chartGroundBoxes() {
-  return GROUNDS.map((g, i) => {
-    const c = cardRect(g);
-    return { index: i, id: g.id, x: c.x, y: islandY(g) - 24, w: CARD_W, h: (c.y + CARD_H) - (islandY(g) - 24) };
+  const boxes = [];
+  GROUNDS.forEach((g, i) => {
+    boxes.push({ index: i, id: g.id, ...islandBox(g) });
+    const c = railCardRect(i);
+    boxes.push({ index: i, id: g.id, x: c.x, y: c.y, w: c.w, h: c.h });
   });
+  return boxes;
 }
 
 function wrap(ctx, text, maxW, maxLines = 2) {
@@ -95,7 +113,7 @@ export function chartInfo(state) {
   const grounds = GROUNDS.map((g, i) => {
     const port = PORTS[g.id];
     const { cheap, dear } = priceNote(port.name, state.player.officer);
-    return { id: g.id, name: g.name, color: g.color, port: port.name, box: boxes[i], cheap, dear };
+    return { id: g.id, name: g.name, color: g.color, port: port.name, box: islandBox(g), cheap, dear };
   });
   const track = (state.sailed || []).map((id) => {
     const g = GROUNDS.find((x) => x.id === id);
@@ -114,6 +132,12 @@ export function chartInfo(state) {
     markerColor: C.gold,
     speedFactor: state.chartShip ? +chartSpeedFactor(state).toFixed(2) : null,
     wind: { name: wind.name, strength: state.wind.strength, veerIn: Math.ceil(state.wind.veerIn) },
+    // What makes the chart a sea, not a menu: the small named isles, the
+    // rail cards, and the sea window itself — the tests read the same
+    // numbers the drawing does.
+    sea: { x: MAP.x, y: MAP.y, w: MAP.w, h: MAP.h },
+    minorIsles: MINOR_ISLES.map((m) => ({ name: m.name, x: Math.round(MAP.x + m.x * MAP.w), y: Math.round(MAP.y + m.y * MAP.h) })),
+    railCards: GROUNDS.map((g, i) => ({ id: g.id, ...railCardRect(i) })),
   };
 }
 
@@ -225,6 +249,114 @@ function drawCompassRose(ctx, x, y, angle) {
   ctx.restore();
 }
 
+// A small named isle: a sand ring, a green crown, her name in ink —
+// a chart mark only, no card and no docking. Eight of them make the
+// water read as charted and sailed, not four dots in an empty sea.
+function drawMinorIsle(ctx, m) {
+  const x = MAP.x + m.x * MAP.w;
+  const y = MAP.y + m.y * MAP.h;
+  ctx.save();
+  ctx.fillStyle = '#e8d9a8';
+  ctx.strokeStyle = C.panelEdge;
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(x, y, 30, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#7fae7d';
+  ctx.beginPath(); ctx.ellipse(x, y, 22, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#4a6b3a';
+  ctx.beginPath(); ctx.moveTo(x - 6, y - 2); ctx.lineTo(x - 11, y - 12); ctx.lineTo(x - 1, y - 12); ctx.closePath(); ctx.fill();
+  ctx.font = `700 10px ${SANS}`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = C.ink;
+  ctx.fillText(m.name, x, y + 24);
+  ctx.restore();
+}
+
+// A current drawn on the water: a dashed set running downwind, with an
+// arrowhead and the word CURRENT — a chart marking, the way a real chart
+// marks the water that moves.
+function drawCurrent(ctx, x1, y1, x2, y2) {
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2 - 6;
+  const cx = (x1 + x2) / 2;
+  const cy = Math.min(y1, y2) - 14;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(20,60,80,0.55)';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.quadraticCurveTo(cx, cy, x2, y2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // Arrowhead at the end, along the curve's last leg.
+  const ang = Math.atan2(y2 - cy, x2 - cx);
+  ctx.fillStyle = 'rgba(20,60,80,0.55)';
+  ctx.translate(x2, y2);
+  ctx.rotate(ang);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-12, -5); ctx.lineTo(-12, 5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.font = `700 10px ${SANS}`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(20,60,80,0.75)';
+  ctx.fillText('CURRENT', mx, my - 4);
+  ctx.restore();
+}
+
+// A squall on the chart: a dark cloud with rain under it, and the word
+// SQUALL — weather the captain can see coming and sail around.
+function drawSquall(ctx, x, y) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(40,44,58,0.75)';
+  ctx.strokeStyle = C.panelEdge;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(x - 16, y, 22, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(x + 14, y + 2, 20, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(x, y - 8, 20, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(40,60,90,0.6)';
+  ctx.lineWidth = 2;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + i * 12, y + 12);
+    ctx.lineTo(x + i * 12 - 4, y + 24);
+    ctx.stroke();
+  }
+  ctx.font = `700 10px ${SANS}`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(40,44,58,0.9)';
+  ctx.fillText('SQUALL', x, y + 38);
+  ctx.restore();
+}
+
+// The uncharted band along the bottom of the sea: hatched dark water
+// with a legend — sail there to chart it. Drawn over the sea, under the
+// islands and the track, so it reads as water, not a panel.
+function drawUnchartedBand(ctx) {
+  const y0 = MAP.y + MAP.h - BAND_H;
+  ctx.save();
+  ctx.fillStyle = 'rgba(16,24,44,0.28)';
+  ctx.fillRect(MAP.x, y0, MAP.w, BAND_H);
+  ctx.strokeStyle = 'rgba(16,24,44,0.35)';
+  ctx.lineWidth = 1;
+  for (let x = MAP.x - BAND_H; x < MAP.x + MAP.w; x += 18) {
+    ctx.beginPath();
+    ctx.moveTo(x, y0 + BAND_H);
+    ctx.lineTo(x + BAND_H, y0);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(246,234,208,0.7)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(MAP.x, y0);
+  ctx.lineTo(MAP.x + MAP.w, y0);
+  ctx.stroke();
+  ctx.font = `700 13px ${SANS}`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(246,234,208,0.95)';
+  ctx.fillText('UNCHARTED WATER — SAIL THERE TO CHART IT', MAP.x + MAP.w / 2, y0 + BAND_H / 2 + 5);
+  ctx.restore();
+}
+
 export function renderChart(ctx, sprites, state, t) {
   const W = GAME.width;
   const H = GAME.height;
@@ -236,18 +368,28 @@ export function renderChart(ctx, sprites, state, t) {
   ctx.fillStyle = C.parchment;
   ctx.fillRect(16, 16, W - 32, H - 32);
 
-  // Title.
+  // Title, centred over the sea — and the rail's own header, over the
+  // rail, so the right-hand column is named before it is read.
   ctx.save();
   ctx.textAlign = 'center';
   ctx.font = `700 38px ${SERIF}`;
   ctx.fillStyle = C.red;
-  ctx.fillText('CHART OF THE TURQUOISE REACH', 640, 56);
+  ctx.fillText('CHART OF THE TURQUOISE REACH', MAP.x + MAP.w / 2, 56);
   ctx.font = `400 16px ${SANS}`;
   ctx.fillStyle = C.inkSoft;
-  ctx.fillText(state.chartNote, 640, 84);
+  ctx.fillText(state.chartNote, MAP.x + MAP.w / 2, 84);
   ctx.font = `700 15px ${SANS}`;
   ctx.fillStyle = C.ink;
-  ctx.fillText('SAIL THE CHART — arrow keys steer her, cross a ground’s ring to dock', 640, 112);
+  ctx.fillText('SAIL THE CHART — arrow keys steer her, cross a ground’s ring to dock', MAP.x + MAP.w / 2, 112);
+  ctx.restore();
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.font = `700 20px ${SERIF}`;
+  ctx.fillStyle = C.red;
+  ctx.fillText('PORTS OF THE REACH', RAIL_X + 16, 58);
+  ctx.font = `400 12px ${SANS}`;
+  ctx.fillStyle = C.inkSoft;
+  ctx.fillText('Four grounds, four harbours — click one to mark her', RAIL_X + 16, 80);
   ctx.restore();
 
   // The painted sea, charted: the same bright-day painting the battle
@@ -279,8 +421,19 @@ export function renderChart(ctx, sprites, state, t) {
   // islands, the track and the cards.
   drawWaves(ctx, MAP, seaWind(state), t, 0.6);
 
+  // The sea itself, charted: the uncharted band along the bottom, two
+  // currents and two squalls drawn on the water, and the eight small
+  // named isles — so the chart reads as a sea to explore, not four
+  // dots in an empty window.
+  drawUnchartedBand(ctx);
+  drawCurrent(ctx, 290, 215, 440, 230);
+  drawCurrent(ctx, 350, 560, 480, 575);
+  drawSquall(ctx, 640, 175);
+  drawSquall(ctx, 170, 628);
+  MINOR_ISLES.forEach((m) => drawMinorIsle(ctx, m));
+
   // Wind arrows on the sea, all pointing where the wind blows to.
-  const arrows = [[180, 200], [1080, 300], [200, 620], [1150, 640]];
+  const arrows = [[160, 190], [720, 300], [200, 585], [700, 600]];
   for (const [ax, ay] of arrows) drawWindArrow(ctx, ax, ay, wind.angle, state.wind.strength);
 
   // The dotted track of where the Jackdaw has actually sailed — the
@@ -309,52 +462,59 @@ export function renderChart(ctx, sprites, state, t) {
   GROUNDS.forEach((g, i) => drawIsland(ctx, g, i, visited.has(g.id)));
 
   // Compass rose, top right of the sea.
-  drawCompassRose(ctx, 1145, 208, wind.angle);
+  drawCompassRose(ctx, 790, 195, wind.angle);
 
-  // Today's wind, in words, on the right of the sea — and how she stands
+  // The side rail: a divider off the sea, then the wind panel on top
+  // and the four ground cards stacked under it — the sea stays visible,
+  // and every port's prices are read at once.
+  ctx.save();
+  ctx.strokeStyle = C.panelEdge;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(RAIL_X - 8, MAP.y);
+  ctx.lineTo(RAIL_X - 8, MAP.y + MAP.h);
+  ctx.stroke();
+  ctx.restore();
+
+  // Today's wind, in words, at the top of the rail — and how she stands
   // to it, live from the marker's own way through the water.
-  panel(ctx, 1052, 440, 188, 148);
+  panel(ctx, RAIL_X, MAP.y, RAIL_W, 96);
   ctx.save();
   ctx.textAlign = 'left';
   ctx.font = `700 14px ${SERIF}`;
   ctx.fillStyle = C.red;
-  ctx.fillText("TODAY'S WIND", 1068, 464);
+  ctx.fillText("TODAY'S WIND", RAIL_X + 16, MAP.y + 22);
   ctx.font = `700 17px ${SANS}`;
   ctx.fillStyle = C.ink;
-  ctx.fillText(`${wind.name} ${state.wind.strength} kn`, 1068, 490);
+  ctx.fillText(`${wind.name} ${state.wind.strength} kn`, RAIL_X + 16, MAP.y + 46);
   ctx.font = `400 12px ${SANS}`;
   ctx.fillStyle = C.inkSoft;
-  ctx.fillText(`veers in ${Math.ceil(state.wind.veerIn)}s`, 1068, 508);
+  ctx.fillText(`veers in ${Math.ceil(state.wind.veerIn)}s`, RAIL_X + 16, MAP.y + 64);
   ctx.font = `italic 400 12px ${SERIF}`;
-  ctx.fillText('Fair wind — she flies.', 1068, 530);
-  ctx.fillText('Head wind — she labours.', 1068, 548);
-  ctx.fillText(pointOfSail(state), 1068, 566);
+  ctx.fillText(pointOfSail(state), RAIL_X + 16, MAP.y + 84);
   ctx.restore();
 
-  // Each ground's card: her name, her waters, her sails and wind, her
-  // port's prices, and the captain's own two lines about the place.
+  // Each ground's card, in the rail: her name, her waters, her sails
+  // and wind, and her port's prices — the captain's lines about the
+  // place live in the blurb; the sea is left to be a sea.
   GROUNDS.forEach((g, i) => {
-    const box = cardRect(g);
+    const box = railCardRect(i);
     const ground = info.grounds[i];
     panel(ctx, box.x, box.y, box.w, box.h);
     ctx.save();
     ctx.textAlign = 'left';
-    ctx.font = `700 19px ${SERIF}`;
+    ctx.font = `700 17px ${SERIF}`;
     ctx.fillStyle = g.color;
-    ctx.fillText(`${i + 1} · ${g.name}`, box.x + 16, box.y + 26);
-    ctx.font = `400 13px ${SANS}`;
+    ctx.fillText(`${i + 1} · ${g.name}`, box.x + 16, box.y + 22);
+    ctx.font = `400 12px ${SANS}`;
     ctx.fillStyle = C.ink;
     const blurb = wrap(ctx, g.blurb, box.w - 32);
-    blurb.forEach((line, li) => ctx.fillText(line, box.x + 16, box.y + 48 + li * 16));
-    ctx.font = `700 13px ${SANS}`;
-    ctx.fillText(`Sails: ${g.foes} · Wind: ${g.wind} · Loot: ${g.loot}`, box.x + 16, box.y + 84);
+    blurb.forEach((line, li) => ctx.fillText(line, box.x + 16, box.y + 40 + li * 15));
+    ctx.font = `700 12px ${SANS}`;
+    ctx.fillText(`Sails: ${g.foes} · Wind: ${g.wind} · Loot: ${g.loot}`, box.x + 16, box.y + 74);
     ctx.font = `400 12px ${SANS}`;
     ctx.fillStyle = g.color;
-    ctx.fillText(priceLine(ctx, ground.port, state.player.officer), box.x + 16, box.y + 102);
-    ctx.font = `italic 400 12px ${SERIF}`;
-    ctx.fillStyle = C.inkSoft;
-    ctx.fillText(g.note[0], box.x + 16, box.y + 120);
-    ctx.fillText(g.note[1], box.x + 16, box.y + 134);
+    ctx.fillText(priceLine(ctx, ground.port, state.player.officer), box.x + 16, box.y + 92);
     ctx.restore();
   });
 

@@ -187,12 +187,22 @@ const pricesOk = chart && chart.grounds.every((g) => {
   return g.cheap.name === cheap.name && g.cheap.buy === cheap.buy && g.dear.name === dear.name && g.dear.buy === dear.buy;
 });
 check('chart price notes match the port hash', !!pricesOk, JSON.stringify(chart && chart.grounds.map((g) => `${g.port}: ${g.cheap.name} ${g.cheap.buy}, ${g.dear.name} ${g.dear.buy}`)));
+// The chart is a sea, not a menu: eight small named isles on the water,
+// and the four ground cards live in the side rail — off the sea, so the
+// painted water stays visible instead of buried under cards.
+const isles = chart && chart.minorIsles;
+check('the chart shows eight small named isles', !!isles && isles.length === 8 && new Set(isles.map((m) => m.name)).size === 8, JSON.stringify(isles && isles.map((m) => m.name)));
+const islesInSea = !!isles && isles.every((m) => m.x > chart.sea.x && m.x < chart.sea.x + chart.sea.w && m.y > chart.sea.y && m.y < chart.sea.y + chart.sea.h);
+check('every minor isle lies on the painted sea', islesInSea, JSON.stringify(isles));
+const rail = chart && chart.railCards;
+const railOk = !!rail && rail.length === 4 && rail.every((c) => c.x >= chart.sea.x + chart.sea.w && c.x + c.w <= 1280 && c.y >= 0 && c.y + c.h <= 800);
+check('the four ground cards live in the side rail, off the sea', railOk, JSON.stringify(rail));
 check('chart track shows the sailed grounds', chart && chart.track.length === 2 && chart.track[0].id === 'shoals' && chart.track[1].id === 'teeth', JSON.stringify(chart && chart.track));
 // The marker lies where the Jackdaw lies: at the last ground sailed to.
 const m0 = chart && chart.marker;
 // The shot catches her mid-passage, between the islands — in open water,
 // not sitting on any island, her track behind her.
-const islands = [[320, 296], [788, 262], [394, 498], [862, 509]];
+const islands = [[230, 296], [557, 262], [282, 498], [609, 509]];
 const clearOfIslands = m0 && islands.every(([ix, iy]) => Math.hypot(m0.x - ix, m0.y - iy) > 120);
 check('chart marker lies mid-passage in open water', !!m0 && m0.x > 24 && m0.x < 1256 && m0.y > 128 && m0.y < 688 && clearOfIslands, JSON.stringify(m0));
 // She answers the helm: steer right and the marker runs right.
@@ -222,10 +232,10 @@ check('a full hold drags her down', factorLight > 0.85 && factorHeavy < 0.8 && f
 // Pin the Jackdaw mid-passage before the click: the wind has been
 // pushing her south-east toward the Lair's ring while the helm and
 // hold checks ran, and a drift-dock would answer the click for her.
-// (620, 520) is open water, 240+ px from every island.
+// (430, 400) is open water, 170+ px from every island.
 await page.evaluate(() => {
   const s = window.__state;
-  s.chartShip = { x: 620, y: 520, vx: 0, vy: 0, facing: 1, startId: 'teeth', leftStart: true };
+  s.chartShip = { x: 430, y: 400, vx: 0, vy: 0, facing: 1, startId: 'teeth', leftStart: true };
 });
 // Click the Shoals card itself — the click marks the ground, it does not
 // dock her. The destination is a bearing to sail for.
@@ -239,8 +249,8 @@ check('chart click marks the destination, not the dock', marked.screen === 'char
 // at the Teeth — the shot caught her mid-passage for the picture.
 await page.evaluate(() => {
   const s = window.__state;
-  s.chartShip = { x: 788, y: 262, vx: 0, vy: 0, facing: 1, startId: 'teeth', leftStart: false };
-  s.chartTrack = [{ x: 788, y: 262 }];
+  s.chartShip = { x: 557, y: 262, vx: 0, vy: 0, facing: 1, startId: 'teeth', leftStart: false };
+  s.chartTrack = [{ x: 557, y: 262 }];
 });
 await page.keyboard.down('ArrowLeft');
 let docked = false;
@@ -330,6 +340,11 @@ const boss = await page.evaluate(() => ({
   balls: window.__state.balls.length,
 }));
 check('boss shot renders with the Iron Maw', boss.screen === 'battle' && boss.foes.includes('boss') && boss.balls > 0, JSON.stringify(boss));
+// The horizon is shown, not just told: a distant sail is drawn on the
+// water's edge while the fight is on — even in the boss fight, where
+// every foe is already close and the lookout text alone used to lie.
+const horizon = await page.evaluate(() => window.__horizon);
+check('a sail is drawn on the horizon in the boss fight', !!horizon && horizon.visible === true && horizon.y === 352 && horizon.x >= 900 && horizon.x <= 1100, JSON.stringify(horizon));
 // The Maw is truly huge: 780 px across, towering over the 420 px frigate.
 check('the Iron Maw is huge: 780 px, towering over the 420 px frigate', FOES.boss.width === 780 && FOES.boss.width > 420, `boss width ${FOES.boss.width} vs frigate 420`);
 const maw = await page.evaluate(() => {

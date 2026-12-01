@@ -495,6 +495,57 @@ function drawBanner(ctx, state) {
   ctx.restore();
 }
 
+// A distant sail on the horizon: a small dark hull and a white sail
+// at the top of the sea, drifting slowly — the horizon shown, not just
+// told by the lookout. She sits clear of the panels and the fight, on
+// the right-hand reach where the sea is open. Exposed for the tests
+// through window.__horizon, like the helm telemetry.
+function drawHorizonSail(ctx, state, t) {
+  const x = 1020 + Math.sin(t * 0.12) * 50;
+  const y = 352;
+  if (typeof window !== 'undefined') window.__horizon = { x: Math.round(x), y, visible: true };
+  ctx.save();
+  // Her wake on the water, then hull, mast and sails — a ship, but a
+  // far one: a thumb's width against the frigate's four hundred pixels.
+  ctx.strokeStyle = 'rgba(20,30,40,0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 16, 34, 4, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#1c1410';
+  ctx.beginPath();
+  ctx.moveTo(x - 26, y + 12);
+  ctx.lineTo(x + 26, y + 12);
+  ctx.lineTo(x + 20, y + 4);
+  ctx.lineTo(x - 20, y + 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#1c1410';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(x, y + 4);
+  ctx.lineTo(x, y - 26);
+  ctx.stroke();
+  ctx.fillStyle = '#f2e8cc';
+  ctx.strokeStyle = 'rgba(20,16,8,0.6)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 26);
+  ctx.lineTo(x + 16, y - 2);
+  ctx.lineTo(x, y - 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x, y - 24);
+  ctx.lineTo(x - 12, y - 2);
+  ctx.lineTo(x, y - 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function renderBattle(ctx, sprites, state, t) {
   const W = GAME.width;
   const H = GAME.height;
@@ -521,6 +572,12 @@ export function renderBattle(ctx, sprites, state, t) {
   // barrels, planks and wreckage from sunk ships, a broken mast, and
   // whitecaps. Fixed positions, so every capture reads the same.
   drawDebris(ctx, t);
+
+  // A sail on the horizon while the fight is on — the sea is bigger
+  // than this battle, and the next sail is already coming.
+  const horizonSail = state.foes.some((f) => f.sinking <= 0) || state.spawnQueue.length > 0;
+  if (horizonSail) drawHorizonSail(ctx, state, t);
+  else if (typeof window !== 'undefined') window.__horizon = { x: 0, y: 0, visible: false };
 
   // Floating loot.
   for (const loot of state.loot) {
@@ -681,10 +738,10 @@ export function renderBattle(ctx, sprites, state, t) {
     ctx.restore();
   }
 
-  // Horizon callout while the first foe is still far out. It sits below
-  // the taller wind panel now, clear of both it and the lookout.
-  const far = state.foes.find((f) => f.sinking <= 0 && f.scale < 0.6);
-  if (far) {
+  // Horizon callout while the fight is on: the drawn sail above is the
+  // proof, this is the lookout naming it. It sits below the taller wind
+  // panel now, clear of both it and the lookout.
+  if (horizonSail) {
     ctx.save();
     ctx.font = `700 15px ${SANS}`;
     ctx.textAlign = 'left';

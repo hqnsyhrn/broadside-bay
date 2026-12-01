@@ -137,11 +137,11 @@ function shotChart() {
   s.player.hold = 12;
   s.player.cargo = { rum: 5, coffee: 3, silk: 2, iron: 2, timber: 0, tea: 0 };
   s.sailed = ['shoals', 'teeth'];
-  s.chartShip = { x: 620, y: 520, vx: -25, vy: 10, facing: 1, startId: 'teeth', leftStart: true };
+  s.chartShip = { x: 390, y: 350, vx: -25, vy: 10, facing: 1, startId: 'teeth', leftStart: true };
   s.chartTrack = [
-    { x: 320, y: 296 }, { x: 420, y: 270 }, { x: 520, y: 255 }, { x: 620, y: 250 },
-    { x: 720, y: 255 }, { x: 788, y: 262 }, { x: 770, y: 320 }, { x: 730, y: 380 },
-    { x: 690, y: 440 }, { x: 655, y: 490 }, { x: 620, y: 520 },
+    { x: 230, y: 296 }, { x: 320, y: 280 }, { x: 420, y: 265 }, { x: 500, y: 260 },
+    { x: 557, y: 262 }, { x: 530, y: 310 }, { x: 480, y: 340 }, { x: 430, y: 348 },
+    { x: 390, y: 350 },
   ];
   s.chartDest = 'rest';
   s.chartNote = 'Wave 3 cleared — the harbour waits, and so does the next wave. Sail the chart to reach it.';

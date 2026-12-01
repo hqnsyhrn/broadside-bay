@@ -71,7 +71,10 @@ export const WAVES = [
 // The charted sea: the window the painted chart fills, in canvas px.
 // Shared by the chart screen (which draws it) and the game state (which
 // sails the Jackdaw's marker across it) — one rect, one truth.
-export const CHART_MAP = { x: 24, y: 128, w: 1232, h: 560 };
+// The sea is 860 wide so a side rail on the right (x 900–1256) holds
+// the wind panel and the four ground cards — the painted sea stays
+// visible instead of buried under cards.
+export const CHART_MAP = { x: 24, y: 128, w: 860, h: 560 };
 
 // Where a ground's island sits on the painted sea, in canvas px.
 export function groundPos(id) {
@@ -91,6 +94,21 @@ export const GROUNDS = [
   { id: 'teeth', name: "WIDOW'S TEETH", color: '#7a4a9e', x: 0.62, y: 0.24, foes: 'brigantines', wind: 'strong', loot: 'normal', blurb: 'Sharp rocks, hard wind, the Widow hunts here.', note: ['The rocks bite hulls that hurry —', 'hard wind, hard fighting, hard prizes.'] },
   { id: 'rest', name: "GULL'S REST", color: '#0f7a6e', x: 0.30, y: 0.66, foes: 'mixed', wind: 'calm', loot: '+repair', blurb: 'Calm water, mixed sails, driftwood repairs.', note: ['Gulls nest where the guns fall silent —', 'driftwood and calm water mend a hull.'] },
   { id: 'lair', name: "MAW'S LAIR", color: '#1f2a44', x: 0.68, y: 0.68, foes: 'the boss', wind: 'wild', loot: 'rich', blurb: 'Deep black water. The Iron Maw waits.', note: ["Black water hides the Maw's wake —", 'only the bold sail in; few sail out.'] },
+];
+
+// The small named isles that make the Reach a sea, not four dots:
+// rocks and cays too small for a harbour, each named on the chart so
+// the water reads as charted and sailed. They are chart marks only —
+// no card, no docking, no prices; the four grounds above are the ports.
+export const MINOR_ISLES = [
+  { name: 'GULL ROCK', x: 0.08, y: 0.10 },
+  { name: 'SALT CAY', x: 0.45, y: 0.07 },
+  { name: 'HERON ISLE', x: 0.80, y: 0.10 },
+  { name: 'TURTLE ROCK', x: 0.10, y: 0.52 },
+  { name: 'RUM CAY', x: 0.90, y: 0.42 },
+  { name: 'WRECK ROCK', x: 0.45, y: 0.82 },
+  { name: 'CORMORANT ROCK', x: 0.10, y: 0.82 },
+  { name: 'BLACK SAND CAY', x: 0.88, y: 0.82 },
 ];
 
 // The port that serves each hunting ground. The harbour between waves is
