@@ -22,7 +22,7 @@ export function freshState() {
     day: 9,
     time: 0,
     player: {
-      x: 820, y: 478, vx: 0, hull: PLAYER_HULL, hullMax: PLAYER_HULL,
+      x: 700, y: 478, vx: 0, hull: PLAYER_HULL, hullMax: PLAYER_HULL,
       reload: 0, ammo: 0, crew: 96, hold: 0, holdMax: GAME.holdMax, gold: 0, braceT: 0,
       guns: 0, sails: 0, plating: 0, holdLevels: 0,
       cargo: { rum: 0, coffee: 0, silk: 0, iron: 0, timber: 0, tea: 0 },
@@ -300,7 +300,7 @@ function spawnFoe(state, kind) {
   const y = SEA.top + Math.random() * (SEA.bottom - SEA.top);
   const foe = {
     kind, name, y,
-    x: -160, targetX: 300 + Math.random() * 220,
+    x: -160, targetX: 560 + Math.random() * 160,
     hull: def.hull, hullMax: def.hull,
     reload: 1.5 + Math.random() * 2,
     speed: def.speed * (state.ground === 'teeth' ? 1.15 : 1),
@@ -414,15 +414,21 @@ function sinkFoe(state, foe) {
 // Damage numbers spawn at the foe's left edge, above her name tag — clear
 // of the cannon-arc label pill, which hangs over the arc's midpoint between
 // the two ships. Foe sprites are 3:1 (aspect 1/3); the player's frigate is
-// 3:2 (aspect 2/3) at 420 px wide.
+// 3:2 (aspect 2/3) at 420 px wide. The widths live in FOES, one truth:
+// the Iron Maw is 780 wide and towers over the 420 px frigate.
+// The Maw's numbers fly from her starboard side instead: her port edge
+// hides under the lookout panel when she holds the centre. And no number
+// ever rises above y 240, where the top panels would swallow it.
 function foeDrawnW(foe) {
-  return { sloop: 230, brig: 330, boss: 520 }[foe.kind] * foe.scale;
+  return FOES[foe.kind].width * foe.scale;
 }
 function foeFloatY(foe) {
-  return foe.y - foeDrawnW(foe) * (1 / 3) * 0.92 - 40;
+  return Math.max(foe.y - foeDrawnW(foe) * (1 / 3) * 0.92 - 40, 240);
 }
 function foeFloatX(foe) {
-  return Math.max(foe.x - foeDrawnW(foe) / 2 - 30, 70);
+  const w = foeDrawnW(foe);
+  if (foe.kind === 'boss') return Math.min(Math.max(foe.x + w / 2 + 30, 300), 1200);
+  return Math.max(foe.x - w / 2 - 30, 70);
 }
 // The player's damage numbers sit ON her own hull, rising up her sails —
 // never above the sails, where they would cross the wave header and the

@@ -9,6 +9,7 @@
 import { AMMO, COLOURS as C, FOES, GAME, SEA, WAVES, WINDS } from './config.js';
 import { boardableFoe } from './state.js';
 import { drawShip } from './sprites.js';
+import { drawWaves, seaWind } from './waves.js';
 
 const SERIF = 'Georgia, "Times New Roman", serif';
 const SANS = 'Verdana, Geneva, sans-serif';
@@ -510,21 +511,11 @@ export function renderBattle(ctx, sprites, state, t) {
     ctx.drawImage(sprites.sea, (W - dw) / 2, (H - dh) / 2, dw, dh);
   }
 
-  // Rolling wave lines over the painted sea.
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-  ctx.lineWidth = 2;
-  for (let row = 0; row < 4; row++) {
-    const y = 430 + row * 90;
-    ctx.beginPath();
-    for (let x = 0; x <= W; x += 16) {
-      const yy = y + Math.sin(x * 0.012 + t * 1.2 + row * 1.7) * 7;
-      if (x === 0) ctx.moveTo(x, yy);
-      else ctx.lineTo(x, yy);
-    }
-    ctx.stroke();
-  }
-  ctx.restore();
+  // The moving sea: sine crests with foam drifting downwind, and a slow
+  // swell underneath — the same swell the ships bob on, so the water and
+  // the ships read as one sea. Drawn over the painted backdrop, under the
+  // ships and the debris, so the Jackdaw sails ON the waves.
+  drawWaves(ctx, { x: 0, y: 340, w: W, h: 460 }, seaWind(state), t, 1);
 
   // Drifting debris and foam — the lower half of the sea is not empty:
   // barrels, planks and wreckage from sunk ships, a broken mast, and
@@ -552,7 +543,7 @@ export function renderBattle(ctx, sprites, state, t) {
   // Foes, lowest on the water last so the front ship overlaps.
   const foes = [...state.foes].sort((a, b) => a.y - b.y);
   for (const foe of foes) {
-    const def = { sloop: 230, brig: 330, boss: 520 }[foe.kind];
+    const def = FOES[foe.kind].width;
     const y = foe.y;
     ctx.save();
     ctx.globalAlpha = foe.alpha * (foe.scale < 0.6 ? 0.75 : 1);

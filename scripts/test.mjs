@@ -5,6 +5,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { FOES, GOODS } from '../game/src/config.js';
+import { waveCrestY, foamDrift } from '../game/src/waves.js';
 
 // The market price hash, reimplemented here so the test checks the chart's
 // price notes against an independent computation, not the game's own code.
@@ -37,6 +38,13 @@ function check(name, ok, detail = '') {
     console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
   }
 }
+
+// 0. The sea moves: the wave crest phase advances with time, and the
+// foam drifts downwind — pure functions, checked without a browser.
+check('wave crest phase advances with time', waveCrestY(100, 0, 0) !== waveCrestY(100, 1, 0), `crest(0)=${waveCrestY(100, 0, 0).toFixed(2)} crest(1)=${waveCrestY(100, 1, 0).toFixed(2)}`);
+check('wave crest is deterministic at one time', waveCrestY(100, 0.5, 1) === waveCrestY(100, 0.5, 1));
+check('wave crest stays a sine in range', Math.abs(waveCrestY(500, 3, 2)) <= 7);
+check('foam drifts downwind over time', foamDrift(3, 0, 0).x !== foamDrift(3, 2, 0).x, JSON.stringify({ t0: foamDrift(3, 0, 0), t2: foamDrift(3, 2, 0) }));
 
 async function waitForServer(url, tries = 40) {
   for (let i = 0; i < tries; i++) {
@@ -106,9 +114,10 @@ check('vertical position is continuous, not a lane', y1 !== 368 && y1 !== 478 &&
 
 // 3. Foes spawn from the horizon and close in.
 await sleep(2500);
-const foes = await page.evaluate(() => window.__state.foes.map((f) => ({ kind: f.kind, x: Math.round(f.x), scale: +f.scale.toFixed(2) })));
+const foes = await page.evaluate(() => window.__state.foes.map((f) => ({ kind: f.kind, x: Math.round(f.x), targetX: Math.round(f.targetX), scale: +f.scale.toFixed(2) })));
 check('wave foes spawn from the horizon', foes.length >= 1, JSON.stringify(foes));
 check('foes close in (x grows past -100)', foes.some((f) => f.x > -100), JSON.stringify(foes));
+check('foes hold near the centre of the frame', foes.length >= 1 && foes.every((f) => f.targetX >= 560 && f.targetX <= 720), JSON.stringify(foes));
 
 // 4. Fire a broadside: balls fly, reload starts, ammo switches.
 await page.keyboard.press(' ');
@@ -151,6 +160,9 @@ await sleep(400);
 check('chart screen renders', await page.evaluate(() => window.__state.screen) === 'chart');
 const chart = await page.evaluate(() => window.__chart);
 check('chart shows four grounds', chart && chart.grounds.length === 4, JSON.stringify(chart && chart.grounds.map((g) => g.id)));
+const colors = chart && chart.grounds.map((g) => g.color);
+check('each ground flies its own colour', !!colors && new Set(colors).size === 4, JSON.stringify(colors));
+check('the Jackdaw’s marker is gold, a colour no ground flies', !!chart && chart.markerColor && !colors.includes(chart.markerColor), JSON.stringify(chart && chart.markerColor));
 const boxesOk = chart && chart.grounds.every((g) => {
   const b = g.box;
   return b.x >= 0 && b.y >= 0 && b.x + b.w <= 1280 && b.y + b.h <= 800;
@@ -207,6 +219,14 @@ await sleep(120);
 const factorHeavy = await page.evaluate(() => window.__chart.speedFactor);
 await page.evaluate(() => { window.__state.player.hold = 12; });
 check('a full hold drags her down', factorLight > 0.85 && factorHeavy < 0.8 && factorHeavy < factorLight, `light=${factorLight} heavy=${factorHeavy}`);
+// Pin the Jackdaw mid-passage before the click: the wind has been
+// pushing her south-east toward the Lair's ring while the helm and
+// hold checks ran, and a drift-dock would answer the click for her.
+// (620, 520) is open water, 240+ px from every island.
+await page.evaluate(() => {
+  const s = window.__state;
+  s.chartShip = { x: 620, y: 520, vx: 0, vy: 0, facing: 1, startId: 'teeth', leftStart: true };
+});
 // Click the Shoals card itself — the click marks the ground, it does not
 // dock her. The destination is a bearing to sail for.
 const shoalsBox = chart.grounds[0].box;
@@ -310,6 +330,33 @@ const boss = await page.evaluate(() => ({
   balls: window.__state.balls.length,
 }));
 check('boss shot renders with the Iron Maw', boss.screen === 'battle' && boss.foes.includes('boss') && boss.balls > 0, JSON.stringify(boss));
+// The Maw is truly huge: 780 px across, towering over the 420 px frigate.
+check('the Iron Maw is huge: 780 px, towering over the 420 px frigate', FOES.boss.width === 780 && FOES.boss.width > 420, `boss width ${FOES.boss.width} vs frigate 420`);
+const maw = await page.evaluate(() => {
+  const f = window.__state.foes.find((x) => x.kind === 'boss');
+  return { scale: f.scale, x: Math.round(f.x), y: Math.round(f.y) };
+});
+check('the Maw holds the centre at full size', maw.scale === 1 && maw.x >= 480 && maw.x <= 640, JSON.stringify(maw));
+// Broadsides still land on the huge Maw.
+const mawHull0 = await page.evaluate(() => window.__state.foes.find((f) => f.kind === 'boss').hull);
+await page.keyboard.press(' ');
+await sleep(2500);
+const mawHull1 = await page.evaluate(() => window.__state.foes.find((f) => f.kind === 'boss').hull);
+check('broadsides still land on the huge Maw', mawHull1 < mawHull0, `hull ${mawHull0} -> ${mawHull1}`);
+// And she is still boardable by the sword.
+await page.evaluate(() => {
+  const s = window.__state;
+  const b = s.foes.find((f) => f.kind === 'boss');
+  b.hull = 100;
+  s.player.x = 700;
+  s.player.y = 500;
+});
+await page.keyboard.press('b');
+await sleep(300);
+const mawBoard = await page.evaluate(() => ({ screen: window.__state.screen, foe: window.__state.board ? window.__state.board.foe.kind : null }));
+check('the huge Maw is still boardable', mawBoard.screen === 'boarding' && mawBoard.foe === 'boss', JSON.stringify(mawBoard));
+await page.keyboard.press('Escape');
+await sleep(300);
 
 // 11. Helm telemetry and enemy pennants: the wind panel reports the
 // heel the ship is drawn with, and every foe kind flies its own colour.

@@ -9,6 +9,7 @@
 import { CHART_MAP, COLOURS as C, GAME, GOODS, GROUNDS, PORTS, WINDS, groundPos } from './config.js';
 import { chartSpeedFactor, pricesForPort } from './state.js';
 import { drawShip } from './sprites.js';
+import { drawWaves, seaWind } from './waves.js';
 
 const SERIF = 'Georgia, "Times New Roman", serif';
 const SANS = 'Verdana, Geneva, sans-serif';
@@ -94,7 +95,7 @@ export function chartInfo(state) {
   const grounds = GROUNDS.map((g, i) => {
     const port = PORTS[g.id];
     const { cheap, dear } = priceNote(port.name, state.player.officer);
-    return { id: g.id, name: g.name, port: port.name, box: boxes[i], cheap, dear };
+    return { id: g.id, name: g.name, color: g.color, port: port.name, box: boxes[i], cheap, dear };
   });
   const track = (state.sailed || []).map((id) => {
     const g = GROUNDS.find((x) => x.id === id);
@@ -110,6 +111,7 @@ export function chartInfo(state) {
   return {
     grounds, track, marker, path,
     dest: state.chartDest || null,
+    markerColor: C.gold,
     speedFactor: state.chartShip ? +chartSpeedFactor(state).toFixed(2) : null,
     wind: { name: wind.name, strength: state.wind.strength, veerIn: Math.ceil(state.wind.veerIn) },
   };
@@ -157,18 +159,20 @@ function drawIsland(ctx, g, i, visited) {
   ctx.fillStyle = '#4a6b3a';
   ctx.beginPath(); ctx.moveTo(x - 18, y - 6); ctx.lineTo(x - 28, y - 26); ctx.lineTo(x - 8, y - 26); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(x + 14, y - 4); ctx.lineTo(x + 4, y - 22); ctx.lineTo(x + 24, y - 22); ctx.closePath(); ctx.fill();
-  // The ground's number, on a parchment badge at the island's edge.
-  ctx.fillStyle = C.panel;
+  // The ground's number, on a badge in her own colour at the island's
+  // edge — coral, violet, teal, slate — so a glance tells the grounds
+  // apart before you read a name.
+  ctx.fillStyle = g.color;
   ctx.strokeStyle = C.panelEdge;
   ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.arc(x - 62, y - 10, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = C.red;
+  ctx.fillStyle = C.panel;
   ctx.font = `700 13px ${SANS}`;
   ctx.textAlign = 'center';
   ctx.fillText(String(i + 1), x - 62, y - 5);
-  // A visited ground wears a red ring on the chart.
+  // A visited ground wears a ring on the chart — in her own colour.
   if (visited) {
-    ctx.strokeStyle = C.red;
+    ctx.strokeStyle = g.color;
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 5]);
     ctx.beginPath(); ctx.arc(x, y, 84, 0, Math.PI * 2); ctx.stroke();
@@ -270,17 +274,23 @@ export function renderChart(ctx, sprites, state, t) {
   ctx.strokeRect(MAP.x, MAP.y, MAP.w, MAP.h);
   ctx.restore();
 
+  // The same moving sea the battle sails on, run lighter here so the
+  // chart stays readable: crests and foam drifting downwind under the
+  // islands, the track and the cards.
+  drawWaves(ctx, MAP, seaWind(state), t, 0.6);
+
   // Wind arrows on the sea, all pointing where the wind blows to.
   const arrows = [[180, 200], [1080, 300], [200, 620], [1150, 640]];
   for (const [ax, ay] of arrows) drawWindArrow(ctx, ax, ay, wind.angle, state.wind.strength);
 
   // The dotted track of where the Jackdaw has actually sailed — the
   // marker's own path across the sea, not the islands joined by a ruler.
-  // The marker at its end is drawn after the cards, so the visited ring
-  // never strikes through her name.
+  // Gold, the Jackdaw's own colour: no ground flies it. The marker at
+  // its end is drawn after the cards, so the visited ring never strikes
+  // through her name.
   if (info.path.length > 1) {
     ctx.save();
-    ctx.strokeStyle = C.red;
+    ctx.strokeStyle = C.gold;
     ctx.lineWidth = 2.5;
     ctx.setLineDash([2, 8]);
     ctx.lineCap = 'round';
@@ -330,7 +340,7 @@ export function renderChart(ctx, sprites, state, t) {
     ctx.save();
     ctx.textAlign = 'left';
     ctx.font = `700 19px ${SERIF}`;
-    ctx.fillStyle = C.red;
+    ctx.fillStyle = g.color;
     ctx.fillText(`${i + 1} · ${g.name}`, box.x + 16, box.y + 26);
     ctx.font = `400 13px ${SANS}`;
     ctx.fillStyle = C.ink;
@@ -339,7 +349,7 @@ export function renderChart(ctx, sprites, state, t) {
     ctx.font = `700 13px ${SANS}`;
     ctx.fillText(`Sails: ${g.foes} · Wind: ${g.wind} · Loot: ${g.loot}`, box.x + 16, box.y + 84);
     ctx.font = `400 12px ${SANS}`;
-    ctx.fillStyle = C.ink;
+    ctx.fillStyle = g.color;
     ctx.fillText(priceLine(ctx, ground.port, state.player.officer), box.x + 16, box.y + 102);
     ctx.font = `italic 400 12px ${SERIF}`;
     ctx.fillStyle = C.inkSoft;
@@ -350,12 +360,14 @@ export function renderChart(ctx, sprites, state, t) {
 
   // The marked destination: a dashed bearing from the Jackdaw to the
   // ground, with the yards to sail — the chart tells you where to go,
-  // and the ring tells you when you are there.
+  // and the ring tells you when you are there. The bearing flies the
+  // destination ground's own colour, so you sail for the colour.
   if (info.dest && info.marker) {
     const dp = groundPos(info.dest);
+    const dg = GROUNDS.find((g) => g.id === info.dest);
     const dist = Math.round(Math.hypot(dp.x - info.marker.x, dp.y - info.marker.y));
     ctx.save();
-    ctx.strokeStyle = C.red;
+    ctx.strokeStyle = dg.color;
     ctx.lineWidth = 2;
     ctx.setLineDash([8, 6]);
     ctx.beginPath();
@@ -373,7 +385,7 @@ export function renderChart(ctx, sprites, state, t) {
     ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.roundRect(lx - tw / 2 - 8, ly - 11, tw + 16, 22, 6); ctx.fill(); ctx.stroke();
     ctx.textAlign = 'center';
-    ctx.fillStyle = C.red;
+    ctx.fillStyle = dg.color;
     ctx.fillText(label, lx, ly + 5);
     ctx.restore();
   }
@@ -388,7 +400,8 @@ export function renderChart(ctx, sprites, state, t) {
 
   // The Jackdaw lies at the end of her own track: her name on a
   // parchment chip, so no ring or wave line ever strikes through it,
-  // and a red marker where her sails touch the sea.
+  // and a gold marker where her sails touch the sea — gold is hers,
+  // no ground flies it.
   if (info.marker) {
     const last = info.marker;
     ctx.save();
@@ -402,7 +415,7 @@ export function renderChart(ctx, sprites, state, t) {
     ctx.textAlign = 'center';
     ctx.fillStyle = C.red;
     ctx.fillText(label, last.x, last.y - 56);
-    ctx.fillStyle = C.red;
+    ctx.fillStyle = C.gold;
     ctx.beginPath();
     ctx.moveTo(last.x, last.y - 44);
     ctx.lineTo(last.x - 9, last.y - 28);

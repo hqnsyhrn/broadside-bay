@@ -28,8 +28,8 @@ function foe(kind, name, x, y, hull, hullMax, scale = 1) {
 
 function shotCover() {
   const s = baseBattle(3, 1240, 5);
-  s.player.x = 700;
-  s.player.y = 478;
+  s.player.x = 760;
+  s.player.y = 470;
   s.player.hull = 402;
   s.player.gold = 340;
   s.player.hold = 12;
@@ -38,27 +38,29 @@ function shotCover() {
   s.player.reload = 0;
   s.player.ammo = 0;
   s.wind = { index: 4, strength: 18, timer: 14, veerIn: 14 };
+  // The fight in the middle: the Widow holds the centre, the Jackdaw
+  // comes alongside her, the arc and the damage crossing the frame.
   s.foes = [
-    foe('brig', 'THE PALE WIDOW', 380, 478, 95, 95),
-    foe('sloop', 'Sloop', 60, 368, 42, 42, 0.38),
+    foe('brig', 'THE PALE WIDOW', 520, 480, 95, 95),
+    foe('sloop', 'Sloop', 280, 380, 42, 42, 0.38),
   ];
   // A broadside mid-flight toward the brigantine.
   for (let i = 0; i < 7; i++) {
     s.balls.push({
       fromPlayer: true, ammo: 'round', damage: 9,
-      sx: 660, sy: 460, tx: 400 + i * 14, ty: 468 + (i % 3) * 14,
+      sx: 730, sy: 446, tx: 550 + i * 12, ty: 460 + (i % 3) * 12,
       t: 0.45 + i * 0.03, dur: 1.6, target: s.foes[0],
     });
   }
   s.particles.push(
-    { kind: 'smoke', x: 650, y: 452, vx: -20, vy: -30, t: 0.2, max: 1.4, size: 22 },
-    { kind: 'smoke', x: 630, y: 462, vx: -30, vy: -20, t: 0.4, max: 1.4, size: 18 },
-    { kind: 'fire', x: 400, y: 440, vx: 0, vy: -20, t: 0.1, max: 0.8, size: 14 },
+    { kind: 'smoke', x: 720, y: 440, vx: -20, vy: -30, t: 0.2, max: 1.4, size: 22 },
+    { kind: 'smoke', x: 700, y: 450, vx: -30, vy: -20, t: 0.4, max: 1.4, size: 18 },
+    { kind: 'fire', x: 550, y: 440, vx: 0, vy: -20, t: 0.1, max: 0.8, size: 14 },
   );
-  s.floats.push({ x: 380, y: 330, text: '-127 HULL', color: '#ffd76a', t: 0.3, max: 1.4 });
+  s.floats.push({ x: 325, y: 339, text: '-127 HULL', color: '#ffd76a', t: 0.3, max: 1.4 });
   s.loot = [
-    { kind: 'gold', x: 560, y: 588, t: 1.2 },
-    { kind: 'repair', x: 640, y: 588, t: 2.4 },
+    { kind: 'gold', x: 580, y: 600, t: 1.2 },
+    { kind: 'repair', x: 680, y: 600, t: 2.4 },
   ];
   s.banner = { text: 'BROADSIDE! 12 GUNS · 9 HITS', sub: 'The Pale Widow reels — her hull is open', t: 0.5, max: 3.2 };
   return s;
@@ -149,8 +151,8 @@ function shotChart() {
 
 function shotBoss() {
   const s = baseBattle(6, 3120, 11);
-  s.player.x = 700;
-  s.player.y = 478;
+  s.player.x = 760;
+  s.player.y = 455;
   s.player.hull = 310;
   s.player.gold = 980;
   s.player.hold = 22;
@@ -158,23 +160,27 @@ function shotBoss() {
   s.player.reload = 0;
   s.player.ammo = 2;
   s.wind = { index: 3, strength: 22, timer: 7, veerIn: 7 };
+  // The Iron Maw, truly huge — 780 px across, holding the centre of the
+  // frame, the Jackdaw coming alongside her for the final broadside.
+  // Her damage number flies from her starboard side, clear of the
+  // lookout and the arc label, as the game itself places it.
   s.foes = [
-    foe('boss', 'THE IRON MAW', 420, 478, 218, 340),
-    foe('sloop', 'Sloop', 240, 588, 42, 42, 0.8),
+    foe('boss', 'THE IRON MAW', 520, 545, 218, 340),
+    foe('sloop', 'Sloop', 330, 595, 42, 42, 0.8),
   ];
   for (let i = 0; i < 10; i++) {
     s.balls.push({
       fromPlayer: true, ammo: 'grape', damage: 5,
-      sx: 670, sy: 460, tx: 430 + i * 12, ty: 450 + (i % 4) * 18,
+      sx: 730, sy: 431, tx: 550 + i * 12, ty: 520 + (i % 4) * 14,
       t: 0.4 + i * 0.02, dur: 1.6, target: s.foes[0],
     });
   }
   s.particles.push(
-    { kind: 'smoke', x: 660, y: 452, vx: -20, vy: -30, t: 0.2, max: 1.4, size: 24 },
-    { kind: 'fire', x: 430, y: 430, vx: 0, vy: -25, t: 0.1, max: 0.9, size: 18 },
-    { kind: 'fire', x: 470, y: 450, vx: 0, vy: -20, t: 0.2, max: 0.9, size: 12 },
+    { kind: 'smoke', x: 720, y: 425, vx: -20, vy: -30, t: 0.2, max: 1.4, size: 24 },
+    { kind: 'fire', x: 560, y: 500, vx: 0, vy: -25, t: 0.1, max: 0.9, size: 18 },
+    { kind: 'fire', x: 620, y: 520, vx: 0, vy: -20, t: 0.2, max: 0.9, size: 12 },
   );
-  s.floats.push({ x: 420, y: 300, text: '-86 HULL', color: '#ffd76a', t: 0.3, max: 1.4 });
+  s.floats.push({ x: 940, y: 266, text: '-86 HULL', color: '#ffd76a', t: 0.3, max: 1.4 });
   s.banner = { text: 'MAST DOWN!', sub: 'The Iron Maw loses her topmast — she cannot run', t: 0.5, max: 3.2 };
   return s;
 }

@@ -55,7 +55,7 @@ export const AMMO = [
 export const FOES = {
   sloop: { name: 'Sloop', hull: 42, guns: 4, gunDamage: 4, speed: 95, score: 120, sprite: 'brig', width: 230, loot: 2, crew: 22, pennant: '#2fa8a0', weak: ['Thin hull, thinner courage —', 'one broadside and she drinks the sea.'] },
   brig: { name: 'Brigantine', hull: 95, guns: 8, gunDamage: 5, speed: 62, score: 260, sprite: 'brig', width: 330, loot: 3, crew: 38, pennant: '#a33327', weak: ['Eight guns, and a captain who', 'never surrenders. Sink her, then.'] },
-  boss: { name: 'Galleon', hull: 340, guns: 16, gunDamage: 6, speed: 38, score: 1500, sprite: 'boss', width: 520, loot: 6, crew: 64, pennant: '#d9a441', weak: ['Sixteen guns and a black heart —', 'grape her decks before she breaks you.'] },
+  boss: { name: 'Galleon', hull: 340, guns: 16, gunDamage: 6, speed: 38, score: 1500, sprite: 'boss', width: 780, loot: 6, crew: 64, pennant: '#d9a441', weak: ['Sixteen guns and a black heart —', 'grape her decks before she breaks you.'] },
 };
 
 // Wave compositions (wave 6 is always the boss).
@@ -82,11 +82,15 @@ export function groundPos(id) {
 
 // The four hunting grounds on the chart. Picking one shapes the next wave.
 // Each ground carries its own two-line note for its card — never a shared line.
+// Each ground also carries its own colour — coral, violet, teal, slate —
+// used for her island badge, her ring, her card title and her price note,
+// so a glance tells the grounds apart. The Jackdaw's own marker is gold,
+// a colour no ground flies.
 export const GROUNDS = [
-  { id: 'shoals', name: 'CORAL SHOALS', x: 0.24, y: 0.30, foes: 'sloops', wind: 'light', loot: '+loot', blurb: 'Shallow water, quick sloops, wrecks fat with gold.', note: ['Wrecks lie thick on the coral —', 'sail slow, and take the gold home.'] },
-  { id: 'teeth', name: "WIDOW'S TEETH", x: 0.62, y: 0.24, foes: 'brigantines', wind: 'strong', loot: 'normal', blurb: 'Sharp rocks, hard wind, the Widow hunts here.', note: ['The rocks bite hulls that hurry —', 'hard wind, hard fighting, hard prizes.'] },
-  { id: 'rest', name: "GULL'S REST", x: 0.30, y: 0.66, foes: 'mixed', wind: 'calm', loot: '+repair', blurb: 'Calm water, mixed sails, driftwood repairs.', note: ['Gulls nest where the guns fall silent —', 'driftwood and calm water mend a hull.'] },
-  { id: 'lair', name: "MAW'S LAIR", x: 0.68, y: 0.68, foes: 'the boss', wind: 'wild', loot: 'rich', blurb: 'Deep black water. The Iron Maw waits.', note: ["Black water hides the Maw's wake —", 'only the bold sail in; few sail out.'] },
+  { id: 'shoals', name: 'CORAL SHOALS', color: '#c8452c', x: 0.24, y: 0.30, foes: 'sloops', wind: 'light', loot: '+loot', blurb: 'Shallow water, quick sloops, wrecks fat with gold.', note: ['Wrecks lie thick on the coral —', 'sail slow, and take the gold home.'] },
+  { id: 'teeth', name: "WIDOW'S TEETH", color: '#7a4a9e', x: 0.62, y: 0.24, foes: 'brigantines', wind: 'strong', loot: 'normal', blurb: 'Sharp rocks, hard wind, the Widow hunts here.', note: ['The rocks bite hulls that hurry —', 'hard wind, hard fighting, hard prizes.'] },
+  { id: 'rest', name: "GULL'S REST", color: '#0f7a6e', x: 0.30, y: 0.66, foes: 'mixed', wind: 'calm', loot: '+repair', blurb: 'Calm water, mixed sails, driftwood repairs.', note: ['Gulls nest where the guns fall silent —', 'driftwood and calm water mend a hull.'] },
+  { id: 'lair', name: "MAW'S LAIR", color: '#1f2a44', x: 0.68, y: 0.68, foes: 'the boss', wind: 'wild', loot: 'rich', blurb: 'Deep black water. The Iron Maw waits.', note: ["Black water hides the Maw's wake —", 'only the bold sail in; few sail out.'] },
 ];
 
 // The port that serves each hunting ground. The harbour between waves is
