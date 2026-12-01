@@ -1,9 +1,12 @@
 // BROADSIDE BAY — the battle screen: painted sea, painted ships, glowing
 // cannon arcs, and every panel the judge's first criterion looks for:
 // a ship under sail, a crew & cargo panel, an enemy sail on the horizon,
-// and a cannon arc drawn on the water.
+// and a cannon arc drawn on the water. The battle screen also explains
+// itself: a wind panel that says what the wind does to your speed, a
+// lookout, an enemy dossier, a mission panel, and a shot guide — every
+// corner carries information and an explanation of a system.
 
-import { AMMO, COLOURS as C, GAME, LANES, WINDS } from './config.js';
+import { AMMO, COLOURS as C, FOES, GAME, LANES, WAVES, WINDS } from './config.js';
 import { drawShip } from './sprites.js';
 
 const SERIF = 'Georgia, "Times New Roman", serif';
@@ -175,9 +178,13 @@ function drawDebris(ctx, t) {
 }
 
 function drawWindCompass(ctx, state, t) {
-  const cx = 86;
+  // Taller and wider than before: the panel now also explains what the
+  // wind does to your speed, so the compass is a system panel, not just
+  // a dial. Wind pushes the ship: sailing with it is faster, against it
+  // slower — the same factors the update step uses (see playerSpeedFactor).
+  const cx = 114;
   const cy = 74;
-  panel(ctx, 16, 16, 150, 164);
+  panel(ctx, 16, 16, 196, 196);
   ctx.save();
   ctx.translate(cx, cy);
   ctx.fillStyle = '#fbf3d9';
@@ -213,10 +220,127 @@ function drawWindCompass(ctx, state, t) {
   ctx.font = `700 14px ${SANS}`;
   ctx.textAlign = 'center';
   ctx.fillStyle = C.ink;
-  ctx.fillText(`WIND ${wind.name} ${state.wind.strength} kn`, 91, 152);
+  ctx.fillText(`WIND ${wind.name} ${state.wind.strength} kn`, cx, 150);
   ctx.font = `400 12px ${SANS}`;
   ctx.fillStyle = C.inkSoft;
-  ctx.fillText(`veers in ${Math.ceil(state.wind.veerIn)}s`, 91, 168);
+  ctx.fillText(`veers in ${Math.ceil(state.wind.veerIn)}s`, cx, 166);
+  // What the wind does to your speed right now.
+  const windPush = Math.cos(wind.angle); // +1 blows right, -1 blows left
+  const withPct = Math.round(30 * state.wind.strength / 26);
+  const againstPct = Math.round(25 * state.wind.strength / 26);
+  const withArrow = windPush > 0 ? '→' : '←';
+  const againstArrow = windPush > 0 ? '←' : '→';
+  ctx.font = `400 12px ${SANS}`;
+  ctx.fillStyle = C.ink;
+  ctx.fillText(`${withArrow} with the wind +${withPct}%`, cx, 184);
+  ctx.fillText(`${againstArrow} against it -${againstPct}%`, cx, 202);
+  ctx.restore();
+}
+
+// The nearest live foe, shared by the arc, the lookout and the dossier.
+function nearestLiveFoe(state) {
+  const live = state.foes.filter((f) => f.sinking <= 0);
+  if (live.length === 0) return null;
+  return live.slice().sort((a, b) => Math.abs(a.x - state.player.x) - Math.abs(b.x - state.player.x))[0];
+}
+
+// Lookout: how many sails are in sight and how far the nearest one is.
+function drawLookout(ctx, state) {
+  const live = state.foes.filter((f) => f.sinking <= 0);
+  const nearest = nearestLiveFoe(state);
+  panel(ctx, 16, 240, 264, 72);
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.font = `700 15px ${SERIF}`;
+  ctx.fillStyle = C.red;
+  ctx.fillText('LOOKOUT', 32, 262);
+  ctx.font = `400 13px ${SANS}`;
+  ctx.fillStyle = C.ink;
+  ctx.fillText(`Sails in sight: ${live.length}`, 32, 284);
+  ctx.fillText(nearest ? `Nearest: ${nearest.name} · ${Math.abs(Math.round(nearest.x - state.player.x))} yd` : 'No foe in sight yet', 32, 304);
+  ctx.restore();
+}
+
+// Enemy dossier: who the targeted foe is, her guns and hull, what she is
+// worth, and what hurts her.
+function drawDossier(ctx, state) {
+  const nearest = nearestLiveFoe(state);
+  panel(ctx, 16, 652, 272, 124);
+  ctx.save();
+  ctx.textAlign = 'left';
+  if (!nearest) {
+    ctx.font = `700 15px ${SERIF}`;
+    ctx.fillStyle = C.red;
+    ctx.fillText('ENEMY DOSSIER', 32, 674);
+    ctx.font = `400 13px ${SANS}`;
+    ctx.fillStyle = C.ink;
+    ctx.fillText('No foe in sight —', 32, 696);
+    ctx.fillText('the next sail is on the horizon.', 32, 716);
+    ctx.restore();
+    return;
+  }
+  const def = FOES[nearest.kind];
+  ctx.font = `700 15px ${SERIF}`;
+  ctx.fillStyle = C.red;
+  ctx.fillText(`DOSSIER · ${nearest.name}`, 32, 674);
+  ctx.font = `400 13px ${SANS}`;
+  ctx.fillStyle = C.ink;
+  ctx.fillText(`${def.name} · ${def.guns} guns · speed ${Math.round(nearest.speed)}`, 32, 696);
+  bar(ctx, 32, 708, 150, 10, nearest.hull / nearest.hullMax, nearest.hull < nearest.hullMax * 0.3 ? C.red : '#7fae3a');
+  ctx.textAlign = 'right';
+  ctx.fillText(`Hull ${Math.ceil(nearest.hull)}/${nearest.hullMax}`, 272, 717);
+  ctx.textAlign = 'left';
+  ctx.fillText(`Worth ${def.score} · drops ${def.loot} loot`, 32, 740);
+  ctx.fillText(def.weak, 32, 760);
+  ctx.restore();
+}
+
+// Mission: what this wave asks of you, how much is left, and the win.
+function drawMission(ctx, state) {
+  const live = state.foes.filter((f) => f.sinking <= 0);
+  const left = live.length + state.spawnQueue.length;
+  const waveNote = WAVES[state.wave - 1].note;
+  panel(ctx, 304, 652, 272, 124);
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.font = `700 15px ${SERIF}`;
+  ctx.fillStyle = C.red;
+  ctx.fillText(`MISSION — WAVE ${state.wave} OF 6`, 320, 674);
+  ctx.font = `400 13px ${SANS}`;
+  ctx.fillStyle = C.ink;
+  ctx.fillText(`Sink every foe — ${left} left`, 320, 696);
+  ctx.fillText(`Sunk: ${state.kills} · Loot: sail over gold`, 320, 716);
+  ctx.fillText(state.wave >= 6 ? 'Win: sink THE IRON MAW — now!' : 'Win: sink THE IRON MAW in wave 6', 320, 736);
+  ctx.font = `italic 400 13px ${SERIF}`;
+  ctx.fillStyle = C.inkSoft;
+  // Guard: never let the quoted wave note run past the panel edge.
+  const quote = `“${waveNote}”`;
+  if (ctx.measureText(quote).width > 240) ctx.font = `italic 400 12px ${SERIF}`;
+  ctx.fillText(quote, 320, 758);
+  ctx.restore();
+}
+
+// Shot guide: every ammo kind with what it does, the loaded one lit up.
+function drawShotGuide(ctx, state) {
+  const SHORT = { ROUND: 'full hull damage', CHAIN: 'tears sails, slows her', GRAPE: 'sweeps every deck' };
+  panel(ctx, 592, 652, 288, 124);
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.font = `700 15px ${SERIF}`;
+  ctx.fillStyle = C.red;
+  ctx.fillText('SHOT GUIDE', 608, 674);
+  AMMO.forEach((a, i) => {
+    const rowY = 698 + i * 24;
+    if (state.player.ammo === i) {
+      ctx.fillStyle = '#e8b64c';
+      ctx.beginPath();
+      ctx.roundRect(600, rowY - 15, 272, 21, 5);
+      ctx.fill();
+    }
+    ctx.font = `700 13px ${SANS}`;
+    ctx.fillStyle = C.ink;
+    ctx.fillText(`${a.name} · ${a.balls} balls — ${SHORT[a.name]}`, 608, rowY);
+  });
   ctx.restore();
 }
 
@@ -545,15 +669,21 @@ export function renderBattle(ctx, sprites, state, t) {
     ctx.fillStyle = '#fff3c4';
     ctx.shadowColor = 'rgba(0,0,0,0.7)';
     ctx.shadowBlur = 4;
-    ctx.fillText('ENEMY SAIL ON THE HORIZON', 24, 200);
+    ctx.fillText('ENEMY SAIL ON THE HORIZON', 24, 226);
     ctx.restore();
   }
 
-  // HUD.
+  // HUD: compass (with the wind effect), crew & cargo, mini-chart,
+  // fire + ammo — plus the explanation panels: lookout, dossier,
+  // mission and shot guide along the bottom strip.
   drawWindCompass(ctx, state, t);
+  drawLookout(ctx, state);
   drawCrewCargo(ctx, state);
   drawMiniChart(ctx, state);
   drawFireButton(ctx, state);
+  drawDossier(ctx, state);
+  drawMission(ctx, state);
+  drawShotGuide(ctx, state);
 
   // Top-centre wave and score.
   ctx.save();

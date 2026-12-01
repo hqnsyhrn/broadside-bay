@@ -46,9 +46,9 @@ export const AMMO = [
 
 // Enemy kinds: hull, guns, damage per gun, speed, score, sprite, width on screen.
 export const FOES = {
-  sloop: { name: 'Sloop', hull: 42, guns: 4, gunDamage: 4, speed: 95, score: 120, sprite: 'brig', width: 230, loot: 2 },
-  brig: { name: 'Brigantine', hull: 95, guns: 8, gunDamage: 5, speed: 62, score: 260, sprite: 'brig', width: 330, loot: 3 },
-  boss: { name: 'Galleon', hull: 340, guns: 16, gunDamage: 6, speed: 38, score: 1500, sprite: 'boss', width: 520, loot: 6 },
+  sloop: { name: 'Sloop', hull: 42, guns: 4, gunDamage: 4, speed: 95, score: 120, sprite: 'brig', width: 230, loot: 2, weak: 'Thin hull — any shot sinks her' },
+  brig: { name: 'Brigantine', hull: 95, guns: 8, gunDamage: 5, speed: 62, score: 260, sprite: 'brig', width: 330, loot: 3, weak: 'Round shot cracks her hull' },
+  boss: { name: 'Galleon', hull: 340, guns: 16, gunDamage: 6, speed: 38, score: 1500, sprite: 'boss', width: 520, loot: 6, weak: 'Grape sweeps her decks' },
 };
 
 // Wave compositions (wave 6 is always the boss).
@@ -58,7 +58,7 @@ export const WAVES = [
   { foes: ['brig', 'sloop', 'brig', 'sloop'], note: 'Two brigantines, guns run out' },
   { foes: ['brig', 'brig', 'sloop', 'sloop', 'sloop'], note: 'The Widow sends her pack' },
   { foes: ['brig', 'sloop', 'brig', 'brig', 'sloop'], note: 'Her whole squadron' },
-  { foes: ['boss', 'sloop', 'sloop'], note: 'THE IRON MAW — sink her and the Reach is yours' },
+  { foes: ['boss', 'sloop', 'sloop'], note: 'Sink the Iron Maw — win the Reach' },
 ];
 
 // The four hunting grounds on the chart. Picking one shapes the next wave.

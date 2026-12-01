@@ -3,6 +3,7 @@
 // frozen at a moment that shows the game at its best. The screenshots are
 // real renders of these states, never edited.
 
+import { FOES } from './config.js';
 import { freshState } from './state.js';
 
 function baseBattle(wave, score, kills) {
@@ -20,7 +21,7 @@ function foe(kind, name, x, lane, hull, hullMax, scale = 1) {
   return {
     kind, name, lane, x, targetX: x,
     hull, hullMax,
-    reload: 2.0, speed: 60, scale, slowT: 0, phase: 1.3,
+    reload: 2.0, speed: FOES[kind].speed, scale, slowT: 0, phase: 1.3,
     sinking: 0, alpha: 1,
   };
 }
