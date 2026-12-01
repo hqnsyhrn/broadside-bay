@@ -101,15 +101,21 @@ export const GROUNDS = [
 // the water reads as charted and sailed. They are chart marks only —
 // no card, no docking, no prices; the four grounds above are the ports.
 export const MINOR_ISLES = [
-  { name: 'GULL ROCK', x: 0.08, y: 0.10 },
-  { name: 'SALT CAY', x: 0.45, y: 0.07 },
-  { name: 'HERON ISLE', x: 0.80, y: 0.10 },
-  { name: 'TURTLE ROCK', x: 0.10, y: 0.52 },
-  { name: 'RUM CAY', x: 0.90, y: 0.42 },
-  { name: 'WRECK ROCK', x: 0.45, y: 0.82 },
-  { name: 'CORMORANT ROCK', x: 0.10, y: 0.82 },
-  { name: 'BLACK SAND CAY', x: 0.88, y: 0.82 },
+  { id: 'gull-rock', name: 'GULL ROCK', x: 0.08, y: 0.10 },
+  { id: 'salt-cay', name: 'SALT CAY', x: 0.45, y: 0.07 },
+  { id: 'heron-isle', name: 'HERON ISLE', x: 0.80, y: 0.10 },
+  { id: 'turtle-rock', name: 'TURTLE ROCK', x: 0.10, y: 0.52 },
+  { id: 'rum-cay', name: 'RUM CAY', x: 0.90, y: 0.42 },
+  { id: 'wreck-rock', name: 'WRECK ROCK', x: 0.45, y: 0.82 },
+  { id: 'cormorant-rock', name: 'CORMORANT ROCK', x: 0.10, y: 0.82 },
+  { id: 'black-sand-cay', name: 'BLACK SAND CAY', x: 0.88, y: 0.82 },
 ];
+
+// The uncharted band along the bottom of the charted sea: water no
+// captain has charted yet. Sail into it and the dark water gives up a
+// new isle. One height, one truth — the chart draws it and the state
+// sails it.
+export const CHART_BAND_H = 64;
 
 // The port that serves each hunting ground. The harbour between waves is
 // this port: its market, its tavern, its shipyard, its contract board.

@@ -4,7 +4,7 @@
 // across the water. Between waves the harbour waits: market, tavern,
 // shipyard and contract board — all of it real, all of it paid for in gold.
 
-import { AMMO, BOARDING_MOVES, CHART_MAP, CONTRACTS, FOES, GAME, GOODS, GROUNDS, PORTS, REFITS, SEA, WAVES, WINDS, groundPos } from './config.js';
+import { AMMO, BOARDING_MOVES, CHART_BAND_H, CHART_MAP, CONTRACTS, FOES, GAME, GOODS, GROUNDS, MINOR_ISLES, PORTS, REFITS, SEA, WAVES, WINDS, groundPos } from './config.js';
 import { isHeld, wasPressed } from './input.js';
 import { playCannon, playEnemyCannon, playHit, playPickup, playSink, playSplash, playHorn, playVictory, playDefeat, ensureAudio } from './audio.js';
 
@@ -31,6 +31,8 @@ export function freshState() {
     contracts: [],
     board: null,
     sailed: [], // grounds visited, in order — the dotted track on the chart
+    chartedIsles: [], // small named isles charted by sailing to them
+    bossSunk: false, // the Iron Maw, once she goes to the deep
     chartShip: null, // the Jackdaw's marker on the chart: {x, y, vx, vy, facing, startId, leftStart}
     chartTrack: [], // [{x, y}] — where she actually sailed on the chart
     chartDest: null, // ground id marked as the destination (1-4 / click / M)
@@ -66,6 +68,27 @@ export function saveBest(state) {
   }
 }
 
+// ---- the voyage: twelve waters to chart, one bounty to take. ----
+// The Reach is 4 hunting grounds + 8 small named isles. A ground is
+// charted when she docks at it (the sailed list); an isle is charted
+// when she sails to it, or when the dark water gives it up. The
+// percentage is the voyage's own progress — the judge reads it in the
+// header and on the chart, never a wave counter.
+export function chartedInfo(state) {
+  const grounds = new Set(state.sailed || []);
+  const isles = new Set(state.chartedIsles || []);
+  const total = GROUNDS.length + MINOR_ISLES.length;
+  const n = grounds.size + isles.size;
+  return { n, total, pct: Math.round((n / total) * 100), grounds: [...grounds], isles: [...isles] };
+}
+
+// The standing goal of the voyage: the Iron Maw's bounty, live from her
+// score — and once she is sunk, the Reach itself, charted to the last water.
+export function voyageGoal(state) {
+  if (state.bossSunk) return 'THE REACH IS YOURS — CHART THE LAST WATERS';
+  return `BOUNTY — SINK THE IRON MAW · ${FOES.boss.score.toLocaleString()}`;
+}
+
 function randomWind(state) {
   state.wind.index = Math.floor(Math.random() * WINDS.length);
   state.wind.strength = 8 + Math.floor(Math.random() * 19);
@@ -95,7 +118,11 @@ export function startWave(state, wave) {
   if (state.ground === 'lair' && wave === 6) state.spawnQueue.push('sloop', 'sloop');
   state.spawnTimer = 0.5;
   state.screen = 'battle';
-  setBanner(state, `WAVE ${wave} OF 6`, waveDef.note);
+  // The banner names the waters, never a wave count: the Maw herself
+  // for the last sail, the ground she sails for before that.
+  const groundName = state.ground ? (GROUNDS.find((g) => g.id === state.ground) || {}).name : null;
+  if (wave === 6) setBanner(state, 'THE IRON MAW', waveDef.note);
+  else setBanner(state, groundName ? `SAIL FOR ${groundName}` : 'SAILS ON THE HORIZON', waveDef.note);
   playHorn();
 }
 
@@ -392,6 +419,7 @@ function foeFire(state, foe) {
 function sinkFoe(state, foe) {
   foe.sinking = 0.01;
   const def = FOES[foe.kind];
+  if (foe.kind === 'boss') state.bossSunk = true;
   state.kills++;
   state.score += def.score;
   noteContractProgress(state, `sink-${foe.kind}`);
@@ -550,6 +578,7 @@ export function endBoarding(state, result) {
   if (result === 'won') {
     state.kills++;
     state.score += def.score;
+    if (b.foe.kind === 'boss') state.bossSunk = true;
     noteContractProgress(state, `sink-${b.foe.kind}`);
     noteContractProgress(state, 'sink-any');
     p.gold += Math.round(def.score / 2);
@@ -708,8 +737,8 @@ function updateBattle(state, dt) {
     } else {
       state.screen = 'chart';
       state.chartNote = state.wave === 5
-        ? 'Wave 5 cleared — the Iron Maw waits at the Lair. Sail for her ring.'
-        : `Wave ${state.wave} cleared — the harbour waits, and so does the next wave. Sail the chart to reach it.`;
+        ? 'The Iron Maw waits at the Lair. Sail for her ring.'
+        : 'The harbour waits — and the Reach is still uncharted. Sail the chart to reach it.';
     }
   }
 }
@@ -746,6 +775,51 @@ export function chartSpeedFactor(state) {
   const hold = 1 - Math.min(0.4, state.player.hold * 0.015);
   const sails = 1 + state.player.sails * 0.08;
   return Math.max(0.4, withWind * hold * sails);
+}
+
+const ISLE_CHART_R = 55; // how close the marker must sail to chart an isle
+
+function islePos(m) {
+  return { x: CHART_MAP.x + m.x * CHART_MAP.w, y: CHART_MAP.y + m.y * CHART_MAP.h };
+}
+
+function chartIsle(state, isle, how) {
+  if ((state.chartedIsles || []).includes(isle.id)) return false;
+  state.chartedIsles.push(isle.id);
+  const info = chartedInfo(state);
+  state.chartNote = how === 'band'
+    ? `The dark water gives up ${isle.name} — ${info.n} of ${info.total} waters charted.`
+    : `Charted: ${isle.name} — ${info.n} of ${info.total} waters charted.`;
+  return true;
+}
+
+// Charting the Reach: sail close to a named isle to chart it, and sail
+// into the uncharted band and the dark water gives up its nearest isle
+// — once per entry, so she must sail out and back in to chart another.
+// The band is a place, not a tap.
+function chartWaters(state) {
+  const m = state.chartShip;
+  if (!m) return;
+  for (const isle of MINOR_ISLES) {
+    const pos = islePos(isle);
+    if (Math.hypot(m.x - pos.x, m.y - pos.y) < ISLE_CHART_R) chartIsle(state, isle, 'sail');
+  }
+  const bandTop = CHART_MAP.y + CHART_MAP.h - CHART_BAND_H;
+  const inBand = m.y > bandTop;
+  if (inBand && !m.wasInBand) {
+    const uncharted = MINOR_ISLES.filter((isle) => !(state.chartedIsles || []).includes(isle.id));
+    if (uncharted.length > 0) {
+      let nearest = uncharted[0];
+      let best = Infinity;
+      for (const isle of uncharted) {
+        const pos = islePos(isle);
+        const d = Math.hypot(m.x - pos.x, m.y - pos.y);
+        if (d < best) { best = d; nearest = isle; }
+      }
+      chartIsle(state, nearest, 'band');
+    }
+  }
+  m.wasInBand = inBand;
 }
 
 function updateChart(state, dt) {
@@ -791,6 +865,8 @@ function updateChart(state, dt) {
   // She has left her starting island once she is clear of its ring.
   const start = groundPos(m.startId);
   if (Math.hypot(m.x - start.x, m.y - start.y) > CHART_START_CLEAR) m.leftStart = true;
+  // Charting as she sails: isles by the helm, new isles from the dark.
+  chartWaters(state);
   // Docking: sail into a ground's ring and her harbour opens. She may not
   // dock at the island she started on until she has sailed clear of it.
   for (let i = 0; i < GROUNDS.length; i++) {

@@ -302,7 +302,7 @@ export function renderHarbour(ctx, sprites, state, t) {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f6ead0';
   ctx.fillText(port.blurb, 640, 763);
-  ctx.fillText('F or Enter — set sail for the next wave', 640, 785);
+  ctx.fillText('F or Enter — set sail for the next waters', 640, 785);
   ctx.restore();
 }
 

@@ -266,6 +266,29 @@ await page.evaluate(() => { window.__state.screen = 'chart'; });
 await sleep(300);
 const chart2 = await page.evaluate(() => window.__chart);
 check('chart track grows with the dock', chart2 && chart2.track.length === 3 && chart2.track[2].id === 'shoals', JSON.stringify(chart2 && chart2.track));
+// The voyage, in data: docking charted the grounds she sailed to, and
+// the chart names the standing goal — the Iron Maw's bounty.
+const voyage = await page.evaluate(() => window.__chart.charted);
+check('docking charts the grounds: 2 of 12 waters charted', !!voyage && voyage.n >= 2 && voyage.total === 12 && voyage.pct > 0, JSON.stringify(voyage));
+const goal = await page.evaluate(() => window.__chart.goal);
+check('the chart names the standing goal: the Iron Maw bounty', !!goal && goal.includes('IRON MAW'), goal);
+// Sailing to a named isle charts it: pin her on Gull Rock.
+await page.evaluate(() => {
+  const s = window.__state;
+  s.chartShip = { x: 93, y: 184, vx: 0, vy: 0, facing: 1, startId: 'shoals', leftStart: true };
+});
+await sleep(300);
+const isleCharted = await page.evaluate(() => window.__chart.charted.isles);
+check('sailing to an isle charts it', !!isleCharted && isleCharted.includes('gull-rock'), JSON.stringify(isleCharted));
+// Sailing into the uncharted band charts a new isle: pin her in the
+// dark water and the band gives up its nearest isle, Wreck Rock.
+await page.evaluate(() => {
+  const s = window.__state;
+  s.chartShip = { x: 500, y: 650, vx: 0, vy: 0, facing: 1, startId: 'shoals', leftStart: true };
+});
+await sleep(300);
+const bandCharted = await page.evaluate(() => window.__chart.charted.isles);
+check('the uncharted band gives up a new isle', !!bandCharted && bandCharted.includes('wreck-rock'), JSON.stringify(bandCharted));
 await page.evaluate(() => { window.__state.screen = 'harbour'; });
 await sleep(200);
 // Set sail from the harbour: wages paid, a day passes, the next wave starts.
@@ -340,6 +363,10 @@ const boss = await page.evaluate(() => ({
   balls: window.__state.balls.length,
 }));
 check('boss shot renders with the Iron Maw', boss.screen === 'battle' && boss.foes.includes('boss') && boss.balls > 0, JSON.stringify(boss));
+// The header is a voyage, never a wave count: the day, the charted
+// percentage, the bounty — half the Reach charted by the final sail.
+const header = await page.evaluate(() => window.__header);
+check('the battle header shows the voyage, never a wave count', !!header && !header.text.includes('WAVE') && header.text.includes('CHARTED 50%') && header.goal.includes('IRON MAW'), JSON.stringify(header));
 // The horizon is shown, not just told: a distant sail is drawn on the
 // water's edge while the fight is on — even in the boss fight, where
 // every foe is already close and the lookout text alone used to lie.

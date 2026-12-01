@@ -7,7 +7,7 @@
 // corner carries information and an explanation of a system.
 
 import { AMMO, COLOURS as C, FOES, GAME, SEA, WAVES, WINDS } from './config.js';
-import { boardableFoe } from './state.js';
+import { boardableFoe, chartedInfo, voyageGoal } from './state.js';
 import { drawShip } from './sprites.js';
 import { drawWaves, seaWind } from './waves.js';
 
@@ -307,22 +307,24 @@ function drawDossier(ctx, state) {
   ctx.restore();
 }
 
-// Mission: what this wave asks of you, how much is left, and the win.
+// Mission: the standing goal of the voyage, how much is left of this
+// fight, and how much of the Reach is charted — the win, in numbers.
 function drawMission(ctx, state) {
   const live = state.foes.filter((f) => f.sinking <= 0);
   const left = live.length + state.spawnQueue.length;
   const waveNote = WAVES[state.wave - 1].note;
+  const charted = chartedInfo(state);
   panel(ctx, 304, 652, 272, 124);
   ctx.save();
   ctx.textAlign = 'left';
   ctx.font = `700 15px ${SERIF}`;
   ctx.fillStyle = C.red;
-  ctx.fillText(`MISSION — WAVE ${state.wave} OF 6`, 320, 674);
+  ctx.fillText('MISSION — THE VOYAGE', 320, 674);
   ctx.font = `400 13px ${SANS}`;
   ctx.fillStyle = C.ink;
-  ctx.fillText(`Sink them all — ${left} still afloat.`, 320, 694);
-  ctx.fillText(`Sunk: ${state.kills} · Sail over gold to take it.`, 320, 712);
-  ctx.fillText(state.wave >= 6 ? 'Sink the Iron Maw — the Reach is yours.' : 'The Iron Maw waits in wave 6.', 320, 730);
+  ctx.fillText(`Bounty: sink THE IRON MAW · ${FOES.boss.score.toLocaleString()}`, 320, 694);
+  ctx.fillText(`Foes afloat: ${left} · Sunk: ${state.kills}`, 320, 712);
+  ctx.fillText(`Charted ${charted.pct}% — ${charted.n} of ${charted.total} waters`, 320, 730);
   ctx.font = `italic 400 13px ${SERIF}`;
   ctx.fillStyle = C.inkSoft;
   // Guard: never let the quoted wave note run past the panel edge.
@@ -784,16 +786,22 @@ export function renderBattle(ctx, sprites, state, t) {
   drawMission(ctx, state);
   drawShotGuide(ctx, state);
 
-  // Top-centre wave and score.
+  // Top-centre voyage header: the day, how much of the Reach is
+  // charted, what the voyage is for, and the score — never a wave count.
+  // Exposed for the tests through window.__header, like the helm telemetry.
+  const charted = chartedInfo(state);
+  const goal = voyageGoal(state);
+  const headerLine = `DAY ${state.day} · CHARTED ${charted.pct}% · ${state.kills} SUNK · SCORE ${Math.floor(state.score)}`;
+  if (typeof window !== 'undefined') window.__header = { text: headerLine, goal };
   ctx.save();
   ctx.textAlign = 'center';
   ctx.font = `700 20px ${SERIF}`;
   ctx.fillStyle = '#fff3c4';
   ctx.shadowColor = 'rgba(0,0,0,0.7)';
   ctx.shadowBlur = 5;
-  ctx.fillText(`WAVE ${state.wave} OF 6 · ${state.kills} SUNK · SCORE ${Math.floor(state.score)}`, 640, 40);
+  ctx.fillText(headerLine, 640, 40);
   ctx.font = `400 13px ${SANS}`;
-  ctx.fillText(`Best ${state.best} · Brace [Shift] halves damage · M mute · P pause`, 640, 62);
+  ctx.fillText(`${goal} · Best ${state.best} · P pause · M mute`, 640, 62);
   ctx.restore();
 
   // Controls hint, on a dark chip of its own: the bottom strip below the

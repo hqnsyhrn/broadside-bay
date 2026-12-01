@@ -1,7 +1,7 @@
 // BROADSIDE BAY — boot, game loop and screen router.
 // Canvas 1280x800, scaled to the window. Fully offline, no network.
 
-import { freshState, update, handleGlobalKeys, loadBest, setSail, endBoarding, resolveBoardingRound, markDestination } from './state.js';
+import { freshState, update, handleGlobalKeys, loadBest, setSail, endBoarding, resolveBoardingRound, markDestination, chartedInfo } from './state.js';
 import { renderBattle } from './render.js';
 import { renderChart, chartGroundBoxes, chartInfo } from './chart.js';
 import { renderBoarding, boardingButtons } from './boarding.js';
@@ -124,7 +124,7 @@ function frame(now) {
 
   const status = document.getElementById('status');
   if (status) {
-    status.textContent = `${GAME.title}: ${state.screen} screen. Wave ${state.wave}, score ${Math.floor(state.score)}, hull ${Math.ceil(state.player.hull)} of ${state.player.hullMax}, gold ${state.player.gold}.`;
+    status.textContent = `${GAME.title}: ${state.screen} screen. Day ${state.day}, charted ${chartedInfo(state).pct}%, score ${Math.floor(state.score)}, hull ${Math.ceil(state.player.hull)} of ${state.player.hullMax}, gold ${state.player.gold}.`;
   }
   endFrame();
   requestAnimationFrame(frame);

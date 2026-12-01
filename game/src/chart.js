@@ -6,8 +6,8 @@
 // — which good is cheap there, which is dear. Pick one (click, or keys
 // 1-4) and the next wave sails to it, and the harbour of that ground waits.
 
-import { CHART_MAP, COLOURS as C, GAME, GOODS, GROUNDS, MINOR_ISLES, PORTS, WINDS, groundPos } from './config.js';
-import { chartSpeedFactor, pricesForPort } from './state.js';
+import { CHART_BAND_H, CHART_MAP, COLOURS as C, GAME, GOODS, GROUNDS, MINOR_ISLES, PORTS, WINDS, groundPos } from './config.js';
+import { chartSpeedFactor, chartedInfo, pricesForPort, voyageGoal } from './state.js';
 import { drawShip } from './sprites.js';
 import { drawWaves, seaWind } from './waves.js';
 
@@ -27,7 +27,7 @@ const RAIL_CARD_GAP = 8;
 const RAIL_CARD_Y0 = 232;
 // The uncharted band along the bottom of the sea: water no captain has
 // charted yet, with a legend that says to sail there and chart it.
-const BAND_H = 64;
+const BAND_H = CHART_BAND_H;
 
 function panel(ctx, x, y, w, h, r = 8) {
   ctx.save();
@@ -113,7 +113,7 @@ export function chartInfo(state) {
   const grounds = GROUNDS.map((g, i) => {
     const port = PORTS[g.id];
     const { cheap, dear } = priceNote(port.name, state.player.officer);
-    return { id: g.id, name: g.name, color: g.color, port: port.name, box: islandBox(g), cheap, dear };
+    return { id: g.id, name: g.name, color: g.color, port: port.name, box: islandBox(g), cheap, dear, visited: (state.sailed || []).includes(g.id) };
   });
   const track = (state.sailed || []).map((id) => {
     const g = GROUNDS.find((x) => x.id === id);
@@ -132,11 +132,16 @@ export function chartInfo(state) {
     markerColor: C.gold,
     speedFactor: state.chartShip ? +chartSpeedFactor(state).toFixed(2) : null,
     wind: { name: wind.name, strength: state.wind.strength, veerIn: Math.ceil(state.wind.veerIn) },
+    // The voyage, in data: how much of the Reach is charted, the
+    // standing goal, and which isles are charted — the tests read the
+    // same numbers the drawing does.
+    charted: chartedInfo(state),
+    goal: voyageGoal(state),
     // What makes the chart a sea, not a menu: the small named isles, the
     // rail cards, and the sea window itself — the tests read the same
     // numbers the drawing does.
     sea: { x: MAP.x, y: MAP.y, w: MAP.w, h: MAP.h },
-    minorIsles: MINOR_ISLES.map((m) => ({ name: m.name, x: Math.round(MAP.x + m.x * MAP.w), y: Math.round(MAP.y + m.y * MAP.h) })),
+    minorIsles: MINOR_ISLES.map((m) => ({ name: m.name, id: m.id, x: Math.round(MAP.x + m.x * MAP.w), y: Math.round(MAP.y + m.y * MAP.h), charted: (state.chartedIsles || []).includes(m.id) })),
     railCards: GROUNDS.map((g, i) => ({ id: g.id, ...railCardRect(i) })),
   };
 }
@@ -252,7 +257,9 @@ function drawCompassRose(ctx, x, y, angle) {
 // A small named isle: a sand ring, a green crown, her name in ink —
 // a chart mark only, no card and no docking. Eight of them make the
 // water read as charted and sailed, not four dots in an empty sea.
-function drawMinorIsle(ctx, m) {
+// A charted isle wears a gold check in a gold disc, so the chart shows
+// at a glance which waters are charted and which are still dark.
+function drawMinorIsle(ctx, m, charted) {
   const x = MAP.x + m.x * MAP.w;
   const y = MAP.y + m.y * MAP.h;
   ctx.save();
@@ -268,6 +275,15 @@ function drawMinorIsle(ctx, m) {
   ctx.textAlign = 'center';
   ctx.fillStyle = C.ink;
   ctx.fillText(m.name, x, y + 24);
+  if (charted) {
+    ctx.fillStyle = C.gold;
+    ctx.strokeStyle = C.panelEdge;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(x, y - 18, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#3a2408';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x - 4, y - 18); ctx.lineTo(x - 1, y - 14); ctx.lineTo(x + 5, y - 22); ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -330,8 +346,9 @@ function drawSquall(ctx, x, y) {
 
 // The uncharted band along the bottom of the sea: hatched dark water
 // with a legend — sail there to chart it. Drawn over the sea, under the
-// islands and the track, so it reads as water, not a panel.
-function drawUnchartedBand(ctx) {
+// islands and the track, so it reads as water, not a panel. The legend
+// counts what is charted, so the band empties as the voyage goes on.
+function drawUnchartedBand(ctx, charted) {
   const y0 = MAP.y + MAP.h - BAND_H;
   ctx.save();
   ctx.fillStyle = 'rgba(16,24,44,0.28)';
@@ -353,7 +370,10 @@ function drawUnchartedBand(ctx) {
   ctx.font = `700 13px ${SANS}`;
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(246,234,208,0.95)';
-  ctx.fillText('UNCHARTED WATER — SAIL THERE TO CHART IT', MAP.x + MAP.w / 2, y0 + BAND_H / 2 + 5);
+  const label = charted.n >= charted.total
+    ? `THE REACH IS CHARTED — ${charted.n} OF ${charted.total} WATERS`
+    : `UNCHARTED WATER — SAIL THERE TO CHART IT · ${charted.n} OF ${charted.total} CHARTED`;
+  ctx.fillText(label, MAP.x + MAP.w / 2, y0 + BAND_H / 2 + 5);
   ctx.restore();
 }
 
@@ -378,9 +398,11 @@ export function renderChart(ctx, sprites, state, t) {
   ctx.font = `400 16px ${SANS}`;
   ctx.fillStyle = C.inkSoft;
   ctx.fillText(state.chartNote, MAP.x + MAP.w / 2, 84);
+  // The voyage, under the title: how much of the Reach is charted,
+  // and what the voyage is for — the chart is a voyage, not a menu.
   ctx.font = `700 15px ${SANS}`;
   ctx.fillStyle = C.ink;
-  ctx.fillText('SAIL THE CHART — arrow keys steer her, cross a ground’s ring to dock', MAP.x + MAP.w / 2, 112);
+  ctx.fillText(`CHARTED ${info.charted.pct}% · ${info.charted.n} OF ${info.charted.total} WATERS · ${info.goal}`, MAP.x + MAP.w / 2, 112);
   ctx.restore();
   ctx.save();
   ctx.textAlign = 'left';
@@ -425,12 +447,12 @@ export function renderChart(ctx, sprites, state, t) {
   // currents and two squalls drawn on the water, and the eight small
   // named isles — so the chart reads as a sea to explore, not four
   // dots in an empty window.
-  drawUnchartedBand(ctx);
+  drawUnchartedBand(ctx, info.charted);
   drawCurrent(ctx, 290, 215, 440, 230);
   drawCurrent(ctx, 350, 560, 480, 575);
   drawSquall(ctx, 640, 175);
   drawSquall(ctx, 170, 628);
-  MINOR_ISLES.forEach((m) => drawMinorIsle(ctx, m));
+  MINOR_ISLES.forEach((m) => drawMinorIsle(ctx, m, (state.chartedIsles || []).includes(m.id)));
 
   // Wind arrows on the sea, all pointing where the wind blows to.
   const arrows = [[160, 190], [720, 300], [200, 585], [700, 600]];
@@ -612,7 +634,7 @@ export function renderChart(ctx, sprites, state, t) {
   ctx.font = `400 14px ${SANS}`;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f6ead0';
-  ctx.fillText(`Score ${Math.floor(state.score)} · Gold ${state.player.gold} · Hull ${Math.ceil(state.player.hull)}/${state.player.hullMax} · Hold ${state.player.hold}/${state.player.holdMax} t · Day ${state.day}`, 640, 763);
+  ctx.fillText(`Score ${Math.floor(state.score)} · Gold ${state.player.gold} · Hull ${Math.ceil(state.player.hull)}/${state.player.hullMax} · Hold ${state.player.hold}/${state.player.holdMax} t · Day ${state.day} · Charted ${info.charted.pct}%`, 640, 763);
   ctx.fillText(`Arrow keys sail her · 1–4 mark a ground · cross its ring to dock — ${cargoLine(state)}`, 640, 785);
   ctx.restore();
 }

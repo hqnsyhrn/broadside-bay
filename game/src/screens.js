@@ -3,6 +3,7 @@
 
 import { COLOURS as C, GAME } from './config.js';
 import { drawShip } from './sprites.js';
+import { chartedInfo } from './state.js';
 
 const SERIF = 'Georgia, "Times New Roman", serif';
 const SANS = 'Verdana, Geneva, sans-serif';
@@ -50,7 +51,7 @@ export function renderTitle(ctx, sprites, state, t) {
   ctx.shadowColor = 'rgba(0,0,0,0.7)';
   ctx.shadowBlur = 5;
   ctx.fillText('Frigate THE RED JACKDAW · Capt. Anselm Vane · the Turquoise Reach', 640, 210);
-  ctx.fillText('Six waves. Board the crippled, trade in every port — and sink THE IRON MAW.', 640, 238);
+  ctx.fillText('Twelve waters to chart. Board the crippled, trade in every port — and sink THE IRON MAW.', 640, 238);
   ctx.font = `700 22px ${SERIF}`;
   ctx.fillStyle = '#ffd76a';
   ctx.fillText('Press ENTER to sail', 640, 690);
@@ -74,7 +75,7 @@ export function renderVictory(ctx, sprites, state, t) {
   ctx.fillStyle = '#f6ead0';
   ctx.shadowColor = 'rgba(0,0,0,0.7)';
   ctx.shadowBlur = 5;
-  ctx.fillText(`Score ${Math.floor(state.score)} · ${state.kills} ships sunk · ${state.player.gold} doubloons taken`, 640, 240);
+  ctx.fillText(`Score ${Math.floor(state.score)} · ${state.kills} ships sunk · ${state.player.gold} doubloons taken · Charted ${chartedInfo(state).pct}% of the Reach`, 640, 240);
   ctx.fillText(`Best score ${state.best}`, 640, 272);
   ctx.font = `700 22px ${SERIF}`;
   ctx.fillStyle = '#ffd76a';
@@ -95,7 +96,7 @@ export function renderGameOver(ctx, sprites, state, t) {
   ctx.fillStyle = '#f6ead0';
   ctx.shadowColor = 'rgba(0,0,0,0.7)';
   ctx.shadowBlur = 5;
-  ctx.fillText(`Wave ${state.wave} of 6 · Score ${Math.floor(state.score)} · ${state.kills} ships sunk`, 640, 240);
+  ctx.fillText(`Day ${state.day} · Charted ${chartedInfo(state).pct}% · Score ${Math.floor(state.score)} · ${state.kills} ships sunk`, 640, 240);
   ctx.fillText(`Best score ${state.best}`, 640, 272);
   ctx.font = `700 22px ${SERIF}`;
   ctx.fillStyle = '#ffd76a';

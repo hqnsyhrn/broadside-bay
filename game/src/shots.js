@@ -14,6 +14,11 @@ function baseBattle(wave, score, kills) {
   s.kills = kills;
   s.best = 1840;
   s.time = 12;
+  s.day = 11;
+  // The voyage so far: two grounds docked at, two isles charted — the
+  // header reads as a voyage in progress, not a fresh wave.
+  s.sailed = ['shoals', 'teeth'];
+  s.chartedIsles = ['gull-rock', 'salt-cay'];
   return s;
 }
 
@@ -115,7 +120,9 @@ function shotHarbour() {
   s.player.guns = 1;
   s.player.sails = 1;
   s.contracts = [{ ...CONTRACTS[0], have: 1 }];
-  s.chartNote = 'Wave 3 cleared — the harbour waits, and so does the next wave.';
+  s.chartNote = 'The harbour waits — and the Reach is still uncharted. Sail the chart to reach it.';
+  s.sailed = ['shoals', 'teeth'];
+  s.chartedIsles = ['gull-rock', 'salt-cay'];
   s.wind = { index: 4, strength: 18, timer: 14, veerIn: 14 };
   return s;
 }
@@ -137,6 +144,7 @@ function shotChart() {
   s.player.hold = 12;
   s.player.cargo = { rum: 5, coffee: 3, silk: 2, iron: 2, timber: 0, tea: 0 };
   s.sailed = ['shoals', 'teeth'];
+  s.chartedIsles = ['gull-rock', 'salt-cay', 'heron-isle'];
   s.chartShip = { x: 390, y: 350, vx: -25, vy: 10, facing: 1, startId: 'teeth', leftStart: true };
   s.chartTrack = [
     { x: 230, y: 296 }, { x: 320, y: 280 }, { x: 420, y: 265 }, { x: 500, y: 260 },
@@ -144,13 +152,17 @@ function shotChart() {
     { x: 390, y: 350 },
   ];
   s.chartDest = 'rest';
-  s.chartNote = 'Wave 3 cleared — the harbour waits, and so does the next wave. Sail the chart to reach it.';
+  s.chartNote = 'The harbour waits — and the Reach is still uncharted. Sail the chart to reach it.';
   s.wind = { index: 4, strength: 18, timer: 14, veerIn: 14 };
   return s;
 }
 
 function shotBoss() {
   const s = baseBattle(6, 3120, 11);
+  s.day = 14;
+  // Half the Reach charted by the final sail: three grounds, three isles.
+  s.sailed = ['shoals', 'teeth', 'rest'];
+  s.chartedIsles = ['gull-rock', 'salt-cay', 'turtle-rock'];
   s.player.x = 760;
   s.player.y = 455;
   s.player.hull = 310;
