@@ -6,15 +6,16 @@
 // — which good is cheap there, which is dear. Pick one (click, or keys
 // 1-4) and the next wave sails to it, and the harbour of that ground waits.
 
-import { COLOURS as C, GAME, GROUNDS, PORTS, WINDS } from './config.js';
-import { pricesForPort } from './state.js';
+import { CHART_MAP, COLOURS as C, GAME, GOODS, GROUNDS, PORTS, WINDS, groundPos } from './config.js';
+import { chartSpeedFactor, pricesForPort } from './state.js';
+import { drawShip } from './sprites.js';
 
 const SERIF = 'Georgia, "Times New Roman", serif';
 const SANS = 'Verdana, Geneva, sans-serif';
 
 // The charted sea: the painted sea fills this window, and the islands,
 // the track, the wind arrows and the compass rose are drawn on it.
-const MAP = { x: 24, y: 128, w: 1232, h: 560 };
+const MAP = CHART_MAP;
 const CARD_W = 330;
 const CARD_H = 140;
 
@@ -31,8 +32,8 @@ function panel(ctx, x, y, w, h, r = 8) {
 }
 
 // Where each ground sits on the painted sea (GROUNDS carries the fractions).
-function islandX(g) { return MAP.x + g.x * MAP.w; }
-function islandY(g) { return MAP.y + g.y * MAP.h; }
+function islandX(g) { return groundPos(g.id).x; }
+function islandY(g) { return groundPos(g.id).y; }
 
 function cardRect(g) {
   const x = Math.max(MAP.x, Math.min(MAP.x + MAP.w - CARD_W, islandX(g) - CARD_W / 2));
@@ -99,8 +100,47 @@ export function chartInfo(state) {
     const g = GROUNDS.find((x) => x.id === id);
     return g ? { id, x: islandX(g), y: islandY(g) } : null;
   }).filter(Boolean);
+  // The marker where she lies now, and the path she actually sailed to
+  // get there — the track above is the grounds visited, this is the sea.
+  const marker = state.chartShip
+    ? { x: Math.round(state.chartShip.x), y: Math.round(state.chartShip.y) }
+    : null;
+  const path = (state.chartTrack || []).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
   const wind = WINDS[state.wind.index];
-  return { grounds, track, wind: { name: wind.name, strength: state.wind.strength, veerIn: Math.ceil(state.wind.veerIn) } };
+  return {
+    grounds, track, marker, path,
+    dest: state.chartDest || null,
+    speedFactor: state.chartShip ? +chartSpeedFactor(state).toFixed(2) : null,
+    wind: { name: wind.name, strength: state.wind.strength, veerIn: Math.ceil(state.wind.veerIn) },
+  };
+}
+
+// How she stands to the wind, in the captain's words — the marker's own
+// way through the water against the direction the wind blows to.
+function pointOfSail(state) {
+  const m = state.chartShip;
+  if (!m) return 'Trim your sails and away.';
+  const sp = Math.hypot(m.vx, m.vy);
+  if (sp < 15) return 'Becalmed — trim your sails.';
+  const wind = WINDS[state.wind.index];
+  const along = (m.vx * Math.cos(wind.angle) + m.vy * Math.sin(wind.angle)) / sp;
+  if (along > 0.5) return 'Running before it — she flies.';
+  if (along < -0.5) return 'Dead in her teeth — she labours.';
+  return 'On the quarter — she holds her course.';
+}
+
+// The eight-point compass word for a bearing, canvas y down: north is up.
+function compassPoint(dx, dy) {
+  const names = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+  const bearing = Math.atan2(dx, -dy);
+  return names[((Math.round(bearing / (Math.PI / 4)) % 8) + 8) % 8];
+}
+
+// What the hold carries, for the footer: only the goods she holds.
+function cargoLine(state) {
+  const bits = GOODS.filter((g) => (state.player.cargo[g.id] || 0) > 0)
+    .map((g) => `${g.name} ${state.player.cargo[g.id]}`);
+  return bits.length > 0 ? `Hold: ${bits.join(' · ')}` : 'Hold empty — buy cheap where the chart says so';
 }
 
 function drawIsland(ctx, g, i, visited) {
@@ -203,7 +243,7 @@ export function renderChart(ctx, sprites, state, t) {
   ctx.fillText(state.chartNote, 640, 84);
   ctx.font = `700 15px ${SANS}`;
   ctx.fillStyle = C.ink;
-  ctx.fillText('PICK THE NEXT HUNTING GROUND — click it, or press 1–4', 640, 112);
+  ctx.fillText('SAIL THE CHART — arrow keys steer her, cross a ground’s ring to dock', 640, 112);
   ctx.restore();
 
   // The painted sea, charted: the same bright-day painting the battle
@@ -234,17 +274,18 @@ export function renderChart(ctx, sprites, state, t) {
   const arrows = [[180, 200], [1080, 300], [200, 620], [1150, 640]];
   for (const [ax, ay] of arrows) drawWindArrow(ctx, ax, ay, wind.angle, state.wind.strength);
 
-  // The dotted track of where the Jackdaw has sailed, island to island.
+  // The dotted track of where the Jackdaw has actually sailed — the
+  // marker's own path across the sea, not the islands joined by a ruler.
   // The marker at its end is drawn after the cards, so the visited ring
   // never strikes through her name.
-  if (info.track.length > 0) {
+  if (info.path.length > 1) {
     ctx.save();
     ctx.strokeStyle = C.red;
     ctx.lineWidth = 2.5;
     ctx.setLineDash([2, 8]);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    info.track.forEach((p, i) => {
+    info.path.forEach((p, i) => {
       if (i === 0) ctx.moveTo(p.x, p.y);
       else ctx.lineTo(p.x, p.y);
     });
@@ -260,8 +301,9 @@ export function renderChart(ctx, sprites, state, t) {
   // Compass rose, top right of the sea.
   drawCompassRose(ctx, 1145, 208, wind.angle);
 
-  // Today's wind, in words, on the right of the sea.
-  panel(ctx, 1052, 440, 188, 132);
+  // Today's wind, in words, on the right of the sea — and how she stands
+  // to it, live from the marker's own way through the water.
+  panel(ctx, 1052, 440, 188, 148);
   ctx.save();
   ctx.textAlign = 'left';
   ctx.font = `700 14px ${SERIF}`;
@@ -276,6 +318,7 @@ export function renderChart(ctx, sprites, state, t) {
   ctx.font = `italic 400 12px ${SERIF}`;
   ctx.fillText('Fair wind — she flies.', 1068, 530);
   ctx.fillText('Head wind — she labours.', 1068, 548);
+  ctx.fillText(pointOfSail(state), 1068, 566);
   ctx.restore();
 
   // Each ground's card: her name, her waters, her sails and wind, her
@@ -305,11 +348,49 @@ export function renderChart(ctx, sprites, state, t) {
     ctx.restore();
   });
 
+  // The marked destination: a dashed bearing from the Jackdaw to the
+  // ground, with the yards to sail — the chart tells you where to go,
+  // and the ring tells you when you are there.
+  if (info.dest && info.marker) {
+    const dp = groundPos(info.dest);
+    const dist = Math.round(Math.hypot(dp.x - info.marker.x, dp.y - info.marker.y));
+    ctx.save();
+    ctx.strokeStyle = C.red;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(info.marker.x, info.marker.y);
+    ctx.lineTo(dp.x, dp.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const label = `${dist} yd`;
+    ctx.font = `700 13px ${SANS}`;
+    const tw = ctx.measureText(label).width;
+    const lx = (info.marker.x + dp.x) / 2;
+    const ly = (info.marker.y + dp.y) / 2;
+    ctx.fillStyle = C.panel;
+    ctx.strokeStyle = C.panelEdge;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(lx - tw / 2 - 8, ly - 11, tw + 16, 22, 6); ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = C.red;
+    ctx.fillText(label, lx, ly + 5);
+    ctx.restore();
+  }
+
+  // The Jackdaw herself, mid-passage: her painted sails on the chart,
+  // bow to her way, heeled a little by the wind that pushes her.
+  if (info.marker && sprites.player) {
+    const m = state.chartShip;
+    const heel = Math.cos(wind.angle) * 0.04;
+    drawShip(ctx, sprites.player, info.marker.x, info.marker.y, 110, m.facing || 1, t, { phase: 0, heel });
+  }
+
   // The Jackdaw lies at the end of her own track: her name on a
   // parchment chip, so no ring or wave line ever strikes through it,
-  // and a red marker where her sails touch the island.
-  if (info.track.length > 0) {
-    const last = info.track[info.track.length - 1];
+  // and a red marker where her sails touch the sea.
+  if (info.marker) {
+    const last = info.marker;
     ctx.save();
     ctx.font = `700 13px ${SANS}`;
     const label = 'THE RED JACKDAW';
@@ -330,17 +411,25 @@ export function renderChart(ctx, sprites, state, t) {
     ctx.restore();
   }
 
-  // The captain's line under the sea: what the dotted track means.
+  // The captain's line under the sea: what the dotted track means, and
+  // where the marked ground lies, if one is marked.
   ctx.save();
   ctx.textAlign = 'center';
   ctx.font = `italic 400 14px ${SERIF}`;
   ctx.fillStyle = C.inkSoft;
-  ctx.fillText(
-    info.track.length > 0
-      ? 'The dotted line is where you have sailed; the red mark is where the Jackdaw lies — pick the next ground, and the harbour waits.'
-      : 'No ports on the line yet — the Reach is all before you. Pick a ground, and the harbour waits.',
-    640, 716,
-  );
+  let captainLine;
+  if (info.dest && info.marker) {
+    const dg = GROUNDS.find((g) => g.id === info.dest);
+    const dp = groundPos(info.dest);
+    const dist = Math.round(Math.hypot(dp.x - info.marker.x, dp.y - info.marker.y));
+    const dir = compassPoint(dp.x - info.marker.x, dp.y - info.marker.y);
+    captainLine = `Marked: ${dg.name} — ${dist} yd to the ${dir}. Sail for her ring, and the harbour opens.`;
+  } else if (info.path.length > 1) {
+    captainLine = 'The dotted line is where you have sailed; the red mark is where the Jackdaw lies — mark a ground with 1–4, then sail for her ring.';
+  } else {
+    captainLine = 'No ports on the line yet — the Reach is all before you. Steer her with the arrow keys, and the harbour waits at the ring.';
+  }
+  ctx.fillText(captainLine, 640, 716);
   ctx.restore();
 
   // Footer strip.
@@ -351,6 +440,6 @@ export function renderChart(ctx, sprites, state, t) {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f6ead0';
   ctx.fillText(`Score ${Math.floor(state.score)} · Gold ${state.player.gold} · Hull ${Math.ceil(state.player.hull)}/${state.player.hullMax} · Hold ${state.player.hold}/${state.player.holdMax} t · Day ${state.day}`, 640, 763);
-  ctx.fillText('M — sail to the Shoals without picking', 640, 785);
+  ctx.fillText(`Arrow keys sail her · 1–4 mark a ground · cross its ring to dock — ${cargoLine(state)}`, 640, 785);
   ctx.restore();
 }

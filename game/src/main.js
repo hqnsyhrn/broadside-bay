@@ -1,7 +1,7 @@
 // BROADSIDE BAY — boot, game loop and screen router.
 // Canvas 1280x800, scaled to the window. Fully offline, no network.
 
-import { freshState, update, handleGlobalKeys, chartPick, loadBest, setSail, endBoarding, resolveBoardingRound } from './state.js';
+import { freshState, update, handleGlobalKeys, loadBest, setSail, endBoarding, resolveBoardingRound, markDestination } from './state.js';
 import { renderBattle } from './render.js';
 import { renderChart, chartGroundBoxes, chartInfo } from './chart.js';
 import { renderBoarding, boardingButtons } from './boarding.js';
@@ -55,7 +55,9 @@ function handleChartClick() {
   if (!click) return;
   for (const box of chartGroundBoxes()) {
     if (click.x >= box.x && click.x <= box.x + box.w && click.y >= box.y && click.y <= box.y + box.h) {
-      chartPick(state, box.index);
+      // A click marks the ground — a bearing to sail for. Docking comes
+      // only from sailing the marker into the ring.
+      markDestination(state, box.index);
       return;
     }
   }
@@ -95,11 +97,11 @@ function frame(now) {
   handleGlobalKeys(state);
   if (state.screen === 'chart') {
     handleChartClick();
-    if (wasPressed('1')) chartPick(state, 0);
-    if (wasPressed('2')) chartPick(state, 1);
-    if (wasPressed('3')) chartPick(state, 2);
-    if (wasPressed('4')) chartPick(state, 3);
-    if (wasPressed('m') || wasPressed('enter')) chartPick(state, 0);
+    if (wasPressed('1')) markDestination(state, 0);
+    if (wasPressed('2')) markDestination(state, 1);
+    if (wasPressed('3')) markDestination(state, 2);
+    if (wasPressed('4')) markDestination(state, 3);
+    if (wasPressed('m') || wasPressed('enter')) markDestination(state, 0);
   } else if (state.screen === 'boarding') {
     handleBoardingClick();
   } else if (state.screen === 'harbour') {

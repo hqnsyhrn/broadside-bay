@@ -68,6 +68,18 @@ export const WAVES = [
   { foes: ['boss', 'sloop', 'sloop'], note: 'Sink the Iron Maw — or feed the sharks.' },
 ];
 
+// The charted sea: the window the painted chart fills, in canvas px.
+// Shared by the chart screen (which draws it) and the game state (which
+// sails the Jackdaw's marker across it) — one rect, one truth.
+export const CHART_MAP = { x: 24, y: 128, w: 1232, h: 560 };
+
+// Where a ground's island sits on the painted sea, in canvas px.
+export function groundPos(id) {
+  const g = GROUNDS.find((x) => x.id === id);
+  if (!g) return { x: CHART_MAP.x + CHART_MAP.w / 2, y: CHART_MAP.y + CHART_MAP.h / 2 };
+  return { x: CHART_MAP.x + g.x * CHART_MAP.w, y: CHART_MAP.y + g.y * CHART_MAP.h };
+}
+
 // The four hunting grounds on the chart. Picking one shapes the next wave.
 // Each ground carries its own two-line note for its card — never a shared line.
 export const GROUNDS = [

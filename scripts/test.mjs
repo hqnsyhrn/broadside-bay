@@ -141,9 +141,10 @@ await page.keyboard.press('p');
 await sleep(200);
 check('P resumes', await page.evaluate(() => window.__state.paused) === false);
 
-// 7. Chart screen: a painted chart — islands on the sea, a dotted track
-// of where the Jackdaw has sailed, and each port's prices. Picking a
-// ground leads to the harbour, and the track grows with the pick.
+// 7. Chart screen: a painted, SAILABLE chart — the Jackdaw's marker
+// moves across the sea under helm and wind, her dotted track is where
+// she actually sailed, and sailing into a ground's ring docks there.
+// The harbour waits at the ring, and the track grows with the dock.
 await page.goto(`http://localhost:${PORT}/?shot=chart&seed=1`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__artReady === true, { timeout: 15000 });
 await sleep(400);
@@ -175,17 +176,66 @@ const pricesOk = chart && chart.grounds.every((g) => {
 });
 check('chart price notes match the port hash', !!pricesOk, JSON.stringify(chart && chart.grounds.map((g) => `${g.port}: ${g.cheap.name} ${g.cheap.buy}, ${g.dear.name} ${g.dear.buy}`)));
 check('chart track shows the sailed grounds', chart && chart.track.length === 2 && chart.track[0].id === 'shoals' && chart.track[1].id === 'teeth', JSON.stringify(chart && chart.track));
-// Click the Shoals card itself — the pick is a click, not only a key.
+// The marker lies where the Jackdaw lies: at the last ground sailed to.
+const m0 = chart && chart.marker;
+// The shot catches her mid-passage, between the islands — in open water,
+// not sitting on any island, her track behind her.
+const islands = [[320, 296], [788, 262], [394, 498], [862, 509]];
+const clearOfIslands = m0 && islands.every(([ix, iy]) => Math.hypot(m0.x - ix, m0.y - iy) > 120);
+check('chart marker lies mid-passage in open water', !!m0 && m0.x > 24 && m0.x < 1256 && m0.y > 128 && m0.y < 688 && clearOfIslands, JSON.stringify(m0));
+// She answers the helm: steer right and the marker runs right.
+await page.keyboard.down('ArrowRight');
+await sleep(700);
+await page.keyboard.up('ArrowRight');
+const m1 = await page.evaluate(() => window.__chart.marker);
+check('chart marker sails with the helm', !!m1 && m1.x > m0.x + 20, JSON.stringify({ from: m0, to: m1 }));
+// The wind pushes her with no helm: NW wind blows to the south-east.
+const drift0 = await page.evaluate(() => {
+  window.__state.chartShip.vx = 0;
+  window.__state.chartShip.vy = 0;
+  return { x: window.__state.chartShip.x, y: window.__state.chartShip.y };
+});
+await sleep(1500);
+const drift1 = await page.evaluate(() => ({ x: window.__state.chartShip.x, y: window.__state.chartShip.y }));
+check('the wind pushes her with no helm', drift1.x > drift0.x + 8 && drift1.y > drift0.y + 8, JSON.stringify({ from: drift0, to: drift1 }));
+// A full hold drags her down: the same speed factor the battle uses.
+await page.evaluate(() => { window.__state.chartShip.vx = 100; window.__state.chartShip.vy = 0; });
+await sleep(120);
+const factorLight = await page.evaluate(() => window.__chart.speedFactor);
+await page.evaluate(() => { window.__state.player.hold = 40; window.__state.chartShip.vx = 100; window.__state.chartShip.vy = 0; });
+await sleep(120);
+const factorHeavy = await page.evaluate(() => window.__chart.speedFactor);
+await page.evaluate(() => { window.__state.player.hold = 12; });
+check('a full hold drags her down', factorLight > 0.85 && factorHeavy < 0.8 && factorHeavy < factorLight, `light=${factorLight} heavy=${factorHeavy}`);
+// Click the Shoals card itself — the click marks the ground, it does not
+// dock her. The destination is a bearing to sail for.
 const shoalsBox = chart.grounds[0].box;
 await page.mouse.click(shoalsBox.x + shoalsBox.w / 2, shoalsBox.y + shoalsBox.h / 2);
-await sleep(400);
+await sleep(300);
+const marked = await page.evaluate(() => ({ screen: window.__state.screen, dest: window.__chart.dest }));
+check('chart click marks the destination, not the dock', marked.screen === 'chart' && marked.dest === 'shoals', JSON.stringify(marked));
+// Sail her into the Shoals' ring and the harbour opens. The marker
+// lies at the last ground sailed to when a chart opens, so put her back
+// at the Teeth — the shot caught her mid-passage for the picture.
+await page.evaluate(() => {
+  const s = window.__state;
+  s.chartShip = { x: 788, y: 262, vx: 0, vy: 0, facing: 1, startId: 'teeth', leftStart: false };
+  s.chartTrack = [{ x: 788, y: 262 }];
+});
+await page.keyboard.down('ArrowLeft');
+let docked = false;
+try {
+  await page.waitForFunction(() => window.__state.screen === 'harbour', { timeout: 10000 });
+  docked = true;
+} catch { /* still on the chart */ }
+await page.keyboard.up('ArrowLeft');
 const afterChart = await page.evaluate(() => ({ screen: window.__state.screen, ground: window.__state.ground, port: window.__state.port ? window.__state.port.name : null }));
-check('chart click leads to the harbour', afterChart.screen === 'harbour' && afterChart.ground === 'shoals' && afterChart.port === 'PEARL JETTY', JSON.stringify(afterChart));
-// The pick is sailed: back on the chart, the track has grown by one.
+check('sailing into the ring docks at the harbour', docked && afterChart.screen === 'harbour' && afterChart.ground === 'shoals' && afterChart.port === 'PEARL JETTY', JSON.stringify(afterChart));
+// The dock is sailed: back on the chart, the track has grown by one.
 await page.evaluate(() => { window.__state.screen = 'chart'; });
 await sleep(300);
 const chart2 = await page.evaluate(() => window.__chart);
-check('chart track grows with the pick', chart2 && chart2.track.length === 3 && chart2.track[2].id === 'shoals', JSON.stringify(chart2 && chart2.track));
+check('chart track grows with the dock', chart2 && chart2.track.length === 3 && chart2.track[2].id === 'shoals', JSON.stringify(chart2 && chart2.track));
 await page.evaluate(() => { window.__state.screen = 'harbour'; });
 await sleep(200);
 // Set sail from the harbour: wages paid, a day passes, the next wave starts.

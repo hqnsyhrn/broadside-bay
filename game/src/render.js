@@ -748,14 +748,26 @@ export function renderBattle(ctx, sprites, state, t) {
   ctx.fillText(`Best ${state.best} · Brace [Shift] halves damage · M mute · P pause`, 640, 62);
   ctx.restore();
 
-  // Controls hint.
+  // Controls hint, on a dark chip of its own: the bottom strip below the
+  // panels is only a few pixels tall, and the pale text on bright sea was
+  // getting clipped by the dossier panel above it. The chip sits clear
+  // of every panel and reads over any water.
   ctx.save();
   ctx.font = `400 12px ${SANS}`;
+  const hint = '← → sail · ↑ ↓ steer · Space fire · 1/2/3 shot · Shift brace · B board her';
+  const hw = ctx.measureText(hint).width;
+  ctx.fillStyle = 'rgba(20,10,0,0.62)';
+  ctx.strokeStyle = 'rgba(246,234,208,0.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(8, 780, hw + 16, 18, 6);
+  ctx.fill();
+  ctx.stroke();
   ctx.textAlign = 'left';
-  ctx.fillStyle = 'rgba(246,234,208,0.9)';
+  ctx.fillStyle = 'rgba(246,234,208,0.95)';
   ctx.shadowColor = 'rgba(0,0,0,0.7)';
   ctx.shadowBlur = 4;
-  ctx.fillText('← → sail · ↑ ↓ steer · Space fire · 1/2/3 shot · Shift brace · B board her', 16, 786);
+  ctx.fillText(hint, 16, 793);
   ctx.restore();
 
   drawBanner(ctx, state);

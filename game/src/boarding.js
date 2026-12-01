@@ -76,19 +76,23 @@ export function renderBoarding(ctx, sprites, state, t) {
   ctx.fillText('Steel and smoke — take her, or die trying.', 640, 124);
   ctx.restore();
 
-  // The two ships, grappled: the foe on the left, the Jackdaw on the right,
-  // hulls nearly touching, grappling planks between them.
+  // The two ships, grappled: the foe on the left, the Jackdaw on the
+  // right, hulls alongside so the grapple reads as contact with weight —
+  // no open water between them, the planks across where the hulls meet.
   const foeW = { sloop: 260, brig: 340, boss: 460 }[foe ? foe.kind : 'brig'];
   const foeSprite = foe && foe.kind === 'boss' ? sprites.boss : sprites.brig;
   const shipY = 440;
-  if (foeSprite) drawShip(ctx, foeSprite, 400, shipY, foeW, 1, t, { phase: 1.3, heel: 0.04 });
-  if (sprites.player) drawShip(ctx, sprites.player, 860, shipY, 420, 1, t, { phase: 0, heel: -0.03 });
-  // Grappling planks across the gap, and smoke where the guns spoke.
+  const foeX = 460;
+  const playerX = 800;
+  if (foeSprite) drawShip(ctx, foeSprite, foeX, shipY, foeW, 1, t, { phase: 1.3, heel: 0.04 });
+  if (sprites.player) drawShip(ctx, sprites.player, playerX, shipY, 420, 1, t, { phase: 0, heel: -0.03 });
+  // Grappling planks across the hulls where they meet, and smoke where
+  // the guns spoke.
   ctx.save();
   ctx.fillStyle = '#5a3a22';
   ctx.strokeStyle = '#2e1c10';
   ctx.lineWidth = 1.5;
-  for (const [px, py, rot] of [[628, 452, -0.12], [640, 470, 0.10], [652, 436, -0.05]]) {
+  for (const [px, py, rot] of [[606, 452, -0.12], [620, 470, 0.10], [632, 436, -0.05]]) {
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(rot);
@@ -97,7 +101,7 @@ export function renderBoarding(ctx, sprites, state, t) {
     ctx.restore();
   }
   ctx.fillStyle = 'rgba(216,210,196,0.5)';
-  for (const [sx, sy, sr] of [[620, 420, 18], [660, 400, 24], [600, 448, 14]]) {
+  for (const [sx, sy, sr] of [[600, 420, 18], [636, 400, 24], [584, 448, 14]]) {
     ctx.beginPath();
     ctx.arc(sx + Math.sin(t + sx) * 4, sy, sr, 0, Math.PI * 2);
     ctx.fill();
@@ -110,8 +114,8 @@ export function renderBoarding(ctx, sprites, state, t) {
   ctx.fillStyle = '#fff3c4';
   ctx.shadowColor = 'rgba(0,0,0,0.7)';
   ctx.shadowBlur = 4;
-  if (foe) ctx.fillText(foe.name, 400, shipY - foeW * (1 / 3) * 0.92 - 14);
-  ctx.fillText('FRIGATE · THE RED JACKDAW', 860, shipY - 280 * 0.92 - 14);
+  if (foe) ctx.fillText(foe.name, foeX, shipY - foeW * (1 / 3) * 0.92 - 14);
+  ctx.fillText('FRIGATE · THE RED JACKDAW', playerX, shipY - 280 * 0.92 - 14);
   ctx.restore();
 
   // The round panel: hands on both sides, three moves, the log of the fight.

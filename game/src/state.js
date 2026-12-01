@@ -4,7 +4,7 @@
 // across the water. Between waves the harbour waits: market, tavern,
 // shipyard and contract board — all of it real, all of it paid for in gold.
 
-import { AMMO, BOARDING_MOVES, CONTRACTS, FOES, GAME, GOODS, PORTS, REFITS, SEA, WAVES, WINDS } from './config.js';
+import { AMMO, BOARDING_MOVES, CHART_MAP, CONTRACTS, FOES, GAME, GOODS, GROUNDS, PORTS, REFITS, SEA, WAVES, WINDS, groundPos } from './config.js';
 import { isHeld, wasPressed } from './input.js';
 import { playCannon, playEnemyCannon, playHit, playPickup, playSink, playSplash, playHorn, playVictory, playDefeat, ensureAudio } from './audio.js';
 
@@ -31,6 +31,9 @@ export function freshState() {
     contracts: [],
     board: null,
     sailed: [], // grounds visited, in order — the dotted track on the chart
+    chartShip: null, // the Jackdaw's marker on the chart: {x, y, vx, vy, facing, startId, leftStart}
+    chartTrack: [], // [{x, y}] — where she actually sailed on the chart
+    chartDest: null, // ground id marked as the destination (1-4 / click / M)
     wind: { index: 4, strength: 16, timer: 20, veerIn: 20 },
     foes: [],
     spawnQueue: [],
@@ -68,6 +71,15 @@ function randomWind(state) {
   state.wind.strength = 8 + Math.floor(Math.random() * 19);
   state.wind.timer = 18 + Math.random() * 8;
   state.wind.veerIn = state.wind.timer;
+}
+
+function tickWind(state, dt) {
+  state.wind.timer -= dt;
+  state.wind.veerIn = Math.max(0, state.wind.timer);
+  if (state.wind.timer <= 0) {
+    randomWind(state);
+    setBanner(state, 'WIND VEERS', `Now blowing ${WINDS[state.wind.index].text} · ${state.wind.strength} kn — trim your sails to it.`);
+  }
 }
 
 export function startWave(state, wave) {
@@ -564,12 +576,7 @@ function updateBattle(state, dt) {
   state.time += dt;
 
   // Wind veers on its timer.
-  state.wind.timer -= dt;
-  state.wind.veerIn = Math.max(0, state.wind.timer);
-  if (state.wind.timer <= 0) {
-    randomWind(state);
-    setBanner(state, 'WIND VEERS', `Now blowing ${WINDS[state.wind.index].text} · ${state.wind.strength} kn — trim your sails to it.`);
-  }
+  tickWind(state, dt);
 
   // Helm: left and right with inertia, wind pushing, hold dragging.
   const accel = 900;
@@ -695,15 +702,116 @@ function updateBattle(state, dt) {
     } else {
       state.screen = 'chart';
       state.chartNote = state.wave === 5
-        ? 'Wave 5 cleared — the Iron Maw waits at the Lair. Pick your ground.'
-        : `Wave ${state.wave} cleared — the harbour waits, and so does the next wave.`;
+        ? 'Wave 5 cleared — the Iron Maw waits at the Lair. Sail for her ring.'
+        : `Wave ${state.wave} cleared — the harbour waits, and so does the next wave. Sail the chart to reach it.`;
     }
   }
+}
+
+// ---- the sailable chart: the Jackdaw's marker moves across the painted
+// sea, steered by the player and pushed by the same wind the battle uses.
+// Sailing her marker into a ground's ring docks there and opens that
+// ground's harbour — the chart is a sea worth exploring, not a menu. ----
+const CHART_SPEED = 190; // px/s across the chart, before wind and hold
+const CHART_ACCEL = 700;
+const CHART_WIND_PUSH = 3.0; // the wind's shove on the chart, per knot
+const DOCK_R = 90; // a ground's ring: sail inside it and you dock
+const CHART_START_CLEAR = 170; // how far from her starting island before she may dock again
+
+function lastSailedGround(state) {
+  return state.sailed.length > 0 ? state.sailed[state.sailed.length - 1] : null;
+}
+
+// How fast the marker sails: the same shape as the battle's
+// playerSpeedFactor — with the wind is faster, against it slower, a full
+// hold drags her down, fine canvas hurries her along. The heading here is
+// the marker's own way through the water (dot product with the wind).
+export function chartSpeedFactor(state) {
+  const m = state.chartShip;
+  const wind = WINDS[state.wind.index];
+  let withWind = 1;
+  if (m) {
+    const sp = Math.hypot(m.vx, m.vy);
+    if (sp > 1) {
+      const along = (m.vx * Math.cos(wind.angle) + m.vy * Math.sin(wind.angle)) / sp; // +1 with, -1 against
+      withWind = along > 0 ? 1 + 0.3 * (state.wind.strength / 26) * along : 1 - 0.25 * (state.wind.strength / 26) * (-along);
+    }
+  }
+  const hold = 1 - Math.min(0.4, state.player.hold * 0.015);
+  const sails = 1 + state.player.sails * 0.08;
+  return Math.max(0.4, withWind * hold * sails);
+}
+
+function updateChart(state, dt) {
+  // The wind veers between waves too — it may change mid-passage.
+  tickWind(state, dt);
+  // Place the marker the first time the chart opens: where the Jackdaw
+  // lies, at the last ground she sailed to — or the Shoals, if the Reach
+  // is still all before her.
+  if (!state.chartShip) {
+    const start = lastSailedGround(state) || 'shoals';
+    const pos = groundPos(start);
+    state.chartShip = { x: pos.x, y: pos.y, vx: 0, vy: 0, facing: 1, startId: start, leftStart: false };
+    state.chartTrack = [{ x: pos.x, y: pos.y }];
+  }
+  const m = state.chartShip;
+  // Helm: the arrow keys steer her in the open sea, with inertia.
+  if (isHeld('arrowleft') || isHeld('a')) m.vx -= CHART_ACCEL * dt;
+  if (isHeld('arrowright') || isHeld('d')) m.vx += CHART_ACCEL * dt;
+  if (isHeld('arrowup') || isHeld('w')) m.vy -= CHART_ACCEL * dt;
+  if (isHeld('arrowdown') || isHeld('s')) m.vy += CHART_ACCEL * dt;
+  // The wind pushes her, in the direction it blows to.
+  const wind = WINDS[state.wind.index];
+  m.vx += Math.cos(wind.angle) * state.wind.strength * CHART_WIND_PUSH * dt;
+  m.vy += Math.sin(wind.angle) * state.wind.strength * CHART_WIND_PUSH * dt;
+  m.vx *= Math.pow(0.12, dt);
+  m.vy *= Math.pow(0.12, dt);
+  const cap = CHART_SPEED * chartSpeedFactor(state);
+  const sp = Math.hypot(m.vx, m.vy);
+  if (sp > cap) { m.vx *= cap / sp; m.vy *= cap / sp; }
+  if (m.vx > 25) m.facing = -1; // bow to the right when she runs that way
+  else if (m.vx < -25) m.facing = 1;
+  m.x += m.vx * dt;
+  m.y += m.vy * dt;
+  // The sea is the chart: she stays on it.
+  m.x = Math.max(CHART_MAP.x + 20, Math.min(CHART_MAP.x + CHART_MAP.w - 20, m.x));
+  m.y = Math.max(CHART_MAP.y + 20, Math.min(CHART_MAP.y + CHART_MAP.h - 20, m.y));
+  // The track grows where she actually sails.
+  const last = state.chartTrack[state.chartTrack.length - 1];
+  if (!last || Math.hypot(m.x - last.x, m.y - last.y) > 14) {
+    state.chartTrack.push({ x: m.x, y: m.y });
+    if (state.chartTrack.length > 500) state.chartTrack.shift();
+  }
+  // She has left her starting island once she is clear of its ring.
+  const start = groundPos(m.startId);
+  if (Math.hypot(m.x - start.x, m.y - start.y) > CHART_START_CLEAR) m.leftStart = true;
+  // Docking: sail into a ground's ring and her harbour opens. She may not
+  // dock at the island she started on until she has sailed clear of it.
+  for (let i = 0; i < GROUNDS.length; i++) {
+    const g = GROUNDS[i];
+    const pos = groundPos(g.id);
+    if (Math.hypot(m.x - pos.x, m.y - pos.y) < DOCK_R) {
+      if (g.id !== m.startId || m.leftStart) {
+        chartPick(state, i);
+        return;
+      }
+    }
+  }
+}
+
+// Mark a ground as the destination (keys 1-4, a click on its card, M) —
+// a bearing to sail for, never a dock. Docking comes only from sailing
+// her marker into the ring.
+export function markDestination(state, index) {
+  const grounds = ['shoals', 'teeth', 'rest', 'lair'];
+  state.chartDest = grounds[index] || 'shoals';
+  return state.chartDest;
 }
 
 export function update(state, dt) {
   if (state.screen === 'battle') updateBattle(state, dt);
   else if (state.screen === 'boarding') updateBoarding(state);
+  else if (state.screen === 'chart') updateChart(state, dt);
 }
 
 export function handleGlobalKeys(state) {
@@ -735,5 +843,10 @@ export function chartPick(state, index) {
   // The pick is sailed, so the chart's dotted track grows with every wave.
   if (state.sailed[state.sailed.length - 1] !== state.ground) state.sailed.push(state.ground);
   state.port = PORTS[state.ground];
+  // The marker's voyage is done: the next chart opens with her lying at
+  // this ground, a fresh track to sail.
+  state.chartShip = null;
+  state.chartTrack = [];
+  state.chartDest = null;
   state.screen = 'harbour';
 }

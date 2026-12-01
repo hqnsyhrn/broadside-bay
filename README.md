@@ -16,14 +16,16 @@ water, take their loot, and mind the weight of your hold.
 - `B` board a crippled enemy close by — musket volley, cutlass charge, hold the rail
 - `P` pause · `M` mute · `R` sail again after victory or defeat
 
-Between waves, the chart opens: a painted chart of the Reach, the four
-hunting grounds as islands on the sea, a dotted track of where the
-Jackdaw has sailed, wind arrows and a compass rose, and each ground's
-port prices — pick one and the harbour of that ground waits. In the
-harbour: trade cargo in the market, hire hands and an officer in the
-tavern, refit the ship and repair her hull in the shipyard, and sign
-contracts on the board. Then set sail — a day passes, and the crew is
-paid their wages. Sunk enemies drop gold and repairs; every tonne in the
+Between waves, the chart opens — and the chart is sailed, not picked.
+Steer the Jackdaw across it with the arrow keys: the wind pushes her,
+a full hold drags her down, and her dotted track is where she actually
+went. Cross a hunting ground's ring to dock — Coral Shoals, Widow's
+Teeth, Gull's Rest, Maw's Lair — and the harbour of that ground waits,
+with its own prices: buy cheap where the chart says so, sail on, sell
+dear. In the harbour: trade cargo in the market, hire hands and an
+officer in the tavern, refit the ship and repair her hull in the shipyard,
+and sign contracts on the board. Then set sail — a day passes, and the crew
+is paid their wages. Sunk enemies drop gold and repairs; every tonne in the
 hold costs speed.
 
 ## Build

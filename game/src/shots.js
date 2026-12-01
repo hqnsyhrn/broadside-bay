@@ -119,7 +119,10 @@ function shotHarbour() {
 }
 
 // The chart between waves (used by the tests; one of the 4 screenshots).
-// Two grounds already sailed, so the dotted track shows on the chart.
+// The Jackdaw is caught mid-passage: she has sailed Shoals → Teeth and
+// is running for Gull's Rest, her dotted track behind her and the Rest
+// marked as her destination. The marker proves the chart is sailed, not
+// picked — she lies between the islands, in open water, under way.
 function shotChart() {
   const s = freshState();
   s.screen = 'chart';
@@ -130,8 +133,16 @@ function shotChart() {
   s.player.gold = 340;
   s.player.hull = 402;
   s.player.hold = 12;
+  s.player.cargo = { rum: 5, coffee: 3, silk: 2, iron: 2, timber: 0, tea: 0 };
   s.sailed = ['shoals', 'teeth'];
-  s.chartNote = 'Wave 3 cleared — pick the next hunting ground.';
+  s.chartShip = { x: 620, y: 520, vx: -25, vy: 10, facing: 1, startId: 'teeth', leftStart: true };
+  s.chartTrack = [
+    { x: 320, y: 296 }, { x: 420, y: 270 }, { x: 520, y: 255 }, { x: 620, y: 250 },
+    { x: 720, y: 255 }, { x: 788, y: 262 }, { x: 770, y: 320 }, { x: 730, y: 380 },
+    { x: 690, y: 440 }, { x: 655, y: 490 }, { x: 620, y: 520 },
+  ];
+  s.chartDest = 'rest';
+  s.chartNote = 'Wave 3 cleared — the harbour waits, and so does the next wave. Sail the chart to reach it.';
   s.wind = { index: 4, strength: 18, timer: 14, veerIn: 14 };
   return s;
 }
