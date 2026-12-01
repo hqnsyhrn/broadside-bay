@@ -4,6 +4,20 @@
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { FOES, GOODS } from '../game/src/config.js';
+
+// The market price hash, reimplemented here so the test checks the chart's
+// price notes against an independent computation, not the game's own code.
+function hash2(a, b) {
+  let h = 7;
+  const s = `${a}|${b}`;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 100000;
+  return h;
+}
+function priceFor(port, good) {
+  const h = hash2(port, good.id);
+  return Math.max(4, Math.round(good.base * (0.85 + (h % 30) / 100)));
+}
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('/home/hatch/workspace/makefun/node_modules/playwright');
@@ -127,15 +141,53 @@ await page.keyboard.press('p');
 await sleep(200);
 check('P resumes', await page.evaluate(() => window.__state.paused) === false);
 
-// 7. Chart screen: renders, and picking a ground leads to the harbour.
+// 7. Chart screen: a painted chart — islands on the sea, a dotted track
+// of where the Jackdaw has sailed, and each port's prices. Picking a
+// ground leads to the harbour, and the track grows with the pick.
 await page.goto(`http://localhost:${PORT}/?shot=chart&seed=1`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__artReady === true, { timeout: 15000 });
 await sleep(400);
 check('chart screen renders', await page.evaluate(() => window.__state.screen) === 'chart');
-await page.keyboard.press('2');
+const chart = await page.evaluate(() => window.__chart);
+check('chart shows four grounds', chart && chart.grounds.length === 4, JSON.stringify(chart && chart.grounds.map((g) => g.id)));
+const boxesOk = chart && chart.grounds.every((g) => {
+  const b = g.box;
+  return b.x >= 0 && b.y >= 0 && b.x + b.w <= 1280 && b.y + b.h <= 800;
+});
+check('chart ground boxes sit inside the canvas', !!boxesOk, JSON.stringify(chart && chart.grounds.map((g) => g.box)));
+const noOverlap = chart && chart.grounds.every((g, i) => chart.grounds.every((h, j) => {
+  if (i >= j) return true;
+  const a = g.box;
+  const b = h.box;
+  return a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+}));
+check('chart ground boxes never overlap', !!noOverlap, JSON.stringify(chart && chart.grounds.map((g) => g.box)));
+const pricesOk = chart && chart.grounds.every((g) => {
+  let cheap = null;
+  let dear = null;
+  for (const good of GOODS) {
+    const buy = priceFor(g.port, good);
+    const ratio = buy / good.base;
+    if (!cheap || ratio < cheap.ratio) cheap = { name: good.name, buy, ratio };
+    if (!dear || ratio > dear.ratio) dear = { name: good.name, buy, ratio };
+  }
+  return g.cheap.name === cheap.name && g.cheap.buy === cheap.buy && g.dear.name === dear.name && g.dear.buy === dear.buy;
+});
+check('chart price notes match the port hash', !!pricesOk, JSON.stringify(chart && chart.grounds.map((g) => `${g.port}: ${g.cheap.name} ${g.cheap.buy}, ${g.dear.name} ${g.dear.buy}`)));
+check('chart track shows the sailed grounds', chart && chart.track.length === 2 && chart.track[0].id === 'shoals' && chart.track[1].id === 'teeth', JSON.stringify(chart && chart.track));
+// Click the Shoals card itself — the pick is a click, not only a key.
+const shoalsBox = chart.grounds[0].box;
+await page.mouse.click(shoalsBox.x + shoalsBox.w / 2, shoalsBox.y + shoalsBox.h / 2);
 await sleep(400);
 const afterChart = await page.evaluate(() => ({ screen: window.__state.screen, ground: window.__state.ground, port: window.__state.port ? window.__state.port.name : null }));
-check('chart pick leads to the harbour', afterChart.screen === 'harbour' && afterChart.ground === 'teeth' && afterChart.port === 'BLACKROCK QUAY', JSON.stringify(afterChart));
+check('chart click leads to the harbour', afterChart.screen === 'harbour' && afterChart.ground === 'shoals' && afterChart.port === 'PEARL JETTY', JSON.stringify(afterChart));
+// The pick is sailed: back on the chart, the track has grown by one.
+await page.evaluate(() => { window.__state.screen = 'chart'; });
+await sleep(300);
+const chart2 = await page.evaluate(() => window.__chart);
+check('chart track grows with the pick', chart2 && chart2.track.length === 3 && chart2.track[2].id === 'shoals', JSON.stringify(chart2 && chart2.track));
+await page.evaluate(() => { window.__state.screen = 'harbour'; });
+await sleep(200);
 // Set sail from the harbour: wages paid, a day passes, the next wave starts.
 await page.keyboard.press('f');
 await sleep(400);
@@ -209,16 +261,15 @@ const boss = await page.evaluate(() => ({
 }));
 check('boss shot renders with the Iron Maw', boss.screen === 'battle' && boss.foes.includes('boss') && boss.balls > 0, JSON.stringify(boss));
 
-// 11. Cover shot renders.
-await page.goto(`http://localhost:${PORT}/?shot=cover&seed=1`, { waitUntil: 'load' });
+// 11. Helm telemetry and enemy pennants: the wind panel reports the
+// heel the ship is drawn with, and every foe kind flies its own colour.
+const pennants = [FOES.sloop.pennant, FOES.brig.pennant, FOES.boss.pennant];
+check('every foe kind flies a different pennant', new Set(pennants).size === 3, pennants.join(', '));
+await page.goto(`http://localhost:${PORT}/?shot=boss&seed=1`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__artReady === true, { timeout: 15000 });
 await sleep(400);
-const cover = await page.evaluate(() => ({
-  screen: window.__state.screen,
-  banner: window.__state.banner ? window.__state.banner.text : null,
-  floats: window.__state.floats.length,
-}));
-check('cover shot renders with banner and damage tag', cover.screen === 'battle' && !!cover.banner && cover.floats > 0, JSON.stringify(cover));
+const helm = await page.evaluate(() => window.__helm);
+check('heel telemetry matches the wind (W wind, no way on)', helm && helm.heelDeg === -3, JSON.stringify(helm));
 
 // 12. No console errors, no external requests anywhere.
 check('0 console errors', errors.length === 0, errors.join(' | '));

@@ -118,7 +118,8 @@ function shotHarbour() {
   return s;
 }
 
-// The chart between waves (used by the tests; not one of the 4 screenshots).
+// The chart between waves (used by the tests; one of the 4 screenshots).
+// Two grounds already sailed, so the dotted track shows on the chart.
 function shotChart() {
   const s = freshState();
   s.screen = 'chart';
@@ -129,6 +130,7 @@ function shotChart() {
   s.player.gold = 340;
   s.player.hull = 402;
   s.player.hold = 12;
+  s.sailed = ['shoals', 'teeth'];
   s.chartNote = 'Wave 3 cleared — pick the next hunting ground.';
   s.wind = { index: 4, strength: 18, timer: 14, veerIn: 14 };
   return s;

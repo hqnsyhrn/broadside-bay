@@ -30,6 +30,7 @@ export function freshState() {
     },
     contracts: [],
     board: null,
+    sailed: [], // grounds visited, in order — the dotted track on the chart
     wind: { index: 4, strength: 16, timer: 20, veerIn: 20 },
     foes: [],
     spawnQueue: [],
@@ -118,14 +119,23 @@ export function hash2(a, b) {
   return h;
 }
 
+// Prices at one named port, for any port — the chart reads them to say
+// which good is cheap and which is dear at each ground's port.
+export function pricesForPort(portName, officer) {
+  const discount = officer ? 0.94 : 1;
+  return GOODS.map((g) => {
+    const h = hash2(portName, g.id);
+    const buy = Math.max(4, Math.round(g.base * (0.85 + (h % 30) / 100) * discount));
+    return { ...g, buy, sell: Math.max(1, buy - 4) };
+  });
+}
+
 export function marketPrices(state) {
   const port = state.port ? state.port.name : 'PEARL JETTY';
-  const discount = state.player.officer ? 0.94 : 1;
-  return GOODS.map((g) => {
-    const h = hash2(port, g.id);
-    const buy = Math.max(4, Math.round(g.base * (0.85 + (h % 30) / 100) * discount));
-    return { ...g, buy, sell: Math.max(1, buy - 4), hold: state.player.cargo[g.id] || 0 };
-  });
+  return pricesForPort(port, state.player.officer).map((p) => ({
+    ...p,
+    hold: state.player.cargo[p.id] || 0,
+  }));
 }
 
 export function marketNote(price) {
@@ -722,6 +732,8 @@ export function handleGlobalKeys(state) {
 export function chartPick(state, index) {
   const grounds = ['shoals', 'teeth', 'rest', 'lair'];
   state.ground = grounds[index] || 'shoals';
+  // The pick is sailed, so the chart's dotted track grows with every wave.
+  if (state.sailed[state.sailed.length - 1] !== state.ground) state.sailed.push(state.ground);
   state.port = PORTS[state.ground];
   state.screen = 'harbour';
 }

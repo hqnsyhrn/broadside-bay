@@ -183,9 +183,11 @@ function drawWindCompass(ctx, state, t) {
   // wind does to your speed, so the compass is a system panel, not just
   // a dial. Wind pushes the ship: sailing with it is faster, against it
   // slower — the same factors the update step uses (see playerSpeedFactor).
+  // The last line is the heel: how far she leans, and that the helm
+  // answers at once — the same heel the ship is drawn with.
   const cx = 114;
   const cy = 74;
-  panel(ctx, 16, 16, 196, 196);
+  panel(ctx, 16, 16, 196, 208);
   ctx.save();
   ctx.translate(cx, cy);
   ctx.fillStyle = '#fbf3d9';
@@ -235,6 +237,11 @@ function drawWindCompass(ctx, state, t) {
   ctx.fillStyle = C.ink;
   ctx.fillText(`${withArrow} fair wind +${withPct}% — she flies`, cx, 184);
   ctx.fillText(`${againstArrow} head wind -${againstPct}% — she labours`, cx, 202);
+  // Heel, from the same lean the ship is drawn with (wind + her own way).
+  const heel = Math.cos(wind.angle) * 0.05 + state.player.vx * 0.00012;
+  const heelDeg = Math.round(heel * 180 / Math.PI);
+  ctx.font = `400 11px ${SANS}`;
+  ctx.fillText(`Heel ${Math.abs(heelDeg)}° ${heelDeg >= 0 ? 'starboard' : 'port'} · helm answers`, cx, 216);
   ctx.restore();
 }
 
@@ -570,6 +577,21 @@ export function renderBattle(ctx, sprites, state, t) {
       ctx.fillText(foe.name.toUpperCase(), foe.x, tagY);
       ctx.shadowBlur = 0;
       bar(ctx, foe.x - 46, tagY + 5, 92, 7, foe.hull / foe.hullMax, foe.hull < foe.hullMax * 0.3 ? C.red : '#7fae3a', 'rgba(20,10,0,0.55)');
+      // Her jack, on a mast that rises from her forward sails, in her
+      // kind's colour — a sloop flies teal, a brigantine crimson, the
+      // black galleon gold. Big, outlined, and on a mast that meets the
+      // sails, so a glance tells them apart before you read the name.
+      // Forward, not aft: the stern hides behind your own ship when she
+      // closes in, and the bow hides under the lookout when she rides
+      // high — the forward sails are where you can always see it.
+      const px = foe.x - width * 0.25;
+      ctx.strokeStyle = C.panelEdge;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(px, tagY + 24); ctx.lineTo(px, tagY - 14); ctx.stroke();
+      ctx.fillStyle = FOES[foe.kind].pennant;
+      ctx.strokeStyle = C.panelEdge;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(px, tagY - 14); ctx.lineTo(px - 26, tagY - 7); ctx.lineTo(px, tagY); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.restore();
     }
   }
@@ -579,6 +601,8 @@ export function renderBattle(ctx, sprites, state, t) {
   const p = state.player;
   const wind = WINDS[state.wind.index];
   const heel = Math.cos(wind.angle) * 0.05 + p.vx * 0.00012;
+  // The helm telemetry the wind panel reports, for the play-tests.
+  if (typeof window !== 'undefined') window.__helm = { heelDeg: Math.round(heel * 180 / Math.PI) };
   if (sprites.player) {
     drawShip(ctx, sprites.player, p.x, p.y, 420, 1, t, { phase: 0, heel });
   }
@@ -666,7 +690,8 @@ export function renderBattle(ctx, sprites, state, t) {
     ctx.restore();
   }
 
-  // Horizon callout while the first foe is still far out.
+  // Horizon callout while the first foe is still far out. It sits below
+  // the taller wind panel now, clear of both it and the lookout.
   const far = state.foes.find((f) => f.sinking <= 0 && f.scale < 0.6);
   if (far) {
     ctx.save();
@@ -675,7 +700,7 @@ export function renderBattle(ctx, sprites, state, t) {
     ctx.fillStyle = '#fff3c4';
     ctx.shadowColor = 'rgba(0,0,0,0.7)';
     ctx.shadowBlur = 4;
-    ctx.fillText('ENEMY SAIL ON THE HORIZON', 24, 226);
+    ctx.fillText('ENEMY SAIL ON THE HORIZON', 24, 236);
     ctx.restore();
   }
 

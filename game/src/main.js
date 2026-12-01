@@ -3,7 +3,7 @@
 
 import { freshState, update, handleGlobalKeys, chartPick, loadBest, setSail, endBoarding, resolveBoardingRound } from './state.js';
 import { renderBattle } from './render.js';
-import { renderChart, chartGroundBoxes } from './chart.js';
+import { renderChart, chartGroundBoxes, chartInfo } from './chart.js';
 import { renderBoarding, boardingButtons } from './boarding.js';
 import { renderHarbour, harbourButtons, harbourClick } from './harbour.js';
 import { renderTitle, renderVictory, renderGameOver } from './screens.js';
@@ -111,7 +111,10 @@ function frame(now) {
   const sprites = window.__sprites || {};
   if (state.screen === 'title') renderTitle(ctx, sprites, state, t);
   else if (state.screen === 'battle') renderBattle(ctx, sprites, state, t);
-  else if (state.screen === 'chart') renderChart(ctx, state, t);
+  else if (state.screen === 'chart') {
+    renderChart(ctx, sprites, state, t);
+    window.__chart = chartInfo(state);
+  }
   else if (state.screen === 'boarding') renderBoarding(ctx, sprites, state, t);
   else if (state.screen === 'harbour') renderHarbour(ctx, sprites, state, t);
   else if (state.screen === 'victory') renderVictory(ctx, sprites, state, t);

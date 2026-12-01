@@ -49,10 +49,13 @@ export const AMMO = [
 
 // Enemy kinds: hull, guns, damage per gun, speed, score, sprite, width,
 // hands aboard for boarding, and what the dossier says about her.
+// Pennant: the flag she flies from her stern topmast — every kind flies
+// a different colour, so a glance tells a sloop from a brigantine from
+// the black galleon, even before you read her name.
 export const FOES = {
-  sloop: { name: 'Sloop', hull: 42, guns: 4, gunDamage: 4, speed: 95, score: 120, sprite: 'brig', width: 230, loot: 2, crew: 22, weak: ['Thin hull, thinner courage —', 'one broadside and she drinks the sea.'] },
-  brig: { name: 'Brigantine', hull: 95, guns: 8, gunDamage: 5, speed: 62, score: 260, sprite: 'brig', width: 330, loot: 3, crew: 38, weak: ['Eight guns, and a captain who', 'never surrenders. Sink her, then.'] },
-  boss: { name: 'Galleon', hull: 340, guns: 16, gunDamage: 6, speed: 38, score: 1500, sprite: 'boss', width: 520, loot: 6, crew: 64, weak: ['Sixteen guns and a black heart —', 'grape her decks before she breaks you.'] },
+  sloop: { name: 'Sloop', hull: 42, guns: 4, gunDamage: 4, speed: 95, score: 120, sprite: 'brig', width: 230, loot: 2, crew: 22, pennant: '#2fa8a0', weak: ['Thin hull, thinner courage —', 'one broadside and she drinks the sea.'] },
+  brig: { name: 'Brigantine', hull: 95, guns: 8, gunDamage: 5, speed: 62, score: 260, sprite: 'brig', width: 330, loot: 3, crew: 38, pennant: '#a33327', weak: ['Eight guns, and a captain who', 'never surrenders. Sink her, then.'] },
+  boss: { name: 'Galleon', hull: 340, guns: 16, gunDamage: 6, speed: 38, score: 1500, sprite: 'boss', width: 520, loot: 6, crew: 64, pennant: '#d9a441', weak: ['Sixteen guns and a black heart —', 'grape her decks before she breaks you.'] },
 };
 
 // Wave compositions (wave 6 is always the boss).
