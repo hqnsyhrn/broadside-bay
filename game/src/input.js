@@ -1,6 +1,6 @@
 // BROADSIDE BAY — keyboard and mouse input.
 // Keys are read as a held set plus a one-frame "pressed" edge, so the game
-// can tell a tap (fire, lane change) from a hold (sailing).
+// can tell a tap (fire, boarding) from a hold (sailing).
 
 const held = new Set();
 const pressed = new Set();

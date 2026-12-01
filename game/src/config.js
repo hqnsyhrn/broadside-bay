@@ -1,5 +1,7 @@
 // BROADSIDE BAY — the numbers that tune the game.
 // One place for every name, palette swatch, wave and hunting ground.
+// Every line of text here is written in the captain's voice: flavor and
+// stakes around live numbers, never instead of them.
 
 export const GAME = {
   title: 'BROADSIDE BAY',
@@ -34,40 +36,87 @@ export const COLOURS = {
   arcDim: '#8a7a4a',
 };
 
-// The three lanes the ships sail in (y of the waterline).
-export const LANES = [368, 478, 588];
+// The open sea band the ships sail in (y of the waterline). The ship steers
+// continuously up and down inside it — no fixed lanes, the sea is navigable.
+export const SEA = { top: 350, bottom: 620 };
 
 // Ammo kinds: key, name, balls per broadside, damage per hit, spread.
 export const AMMO = [
-  { id: 'round', key: '1', name: 'ROUND', balls: 12, damage: 9, spread: 0.10, note: 'Full hull damage' },
-  { id: 'chain', key: '2', name: 'CHAIN', balls: 8, damage: 6, spread: 0.14, note: 'Tears sails · slows her' },
-  { id: 'grape', key: '3', name: 'GRAPE', balls: 16, damage: 5, spread: 0.30, note: 'Sweeps every deck in reach' },
+  { id: 'round', key: '1', name: 'ROUND', balls: 12, damage: 9, spread: 0.10, note: 'Iron that breaks hulls' },
+  { id: 'chain', key: '2', name: 'CHAIN', balls: 8, damage: 6, spread: 0.14, note: 'Tears sails, slows her' },
+  { id: 'grape', key: '3', name: 'GRAPE', balls: 16, damage: 5, spread: 0.30, note: 'Sweeps her decks clean' },
 ];
 
-// Enemy kinds: hull, guns, damage per gun, speed, score, sprite, width on screen.
+// Enemy kinds: hull, guns, damage per gun, speed, score, sprite, width,
+// hands aboard for boarding, and what the dossier says about her.
 export const FOES = {
-  sloop: { name: 'Sloop', hull: 42, guns: 4, gunDamage: 4, speed: 95, score: 120, sprite: 'brig', width: 230, loot: 2, weak: 'Thin hull — any shot sinks her' },
-  brig: { name: 'Brigantine', hull: 95, guns: 8, gunDamage: 5, speed: 62, score: 260, sprite: 'brig', width: 330, loot: 3, weak: 'Round shot cracks her hull' },
-  boss: { name: 'Galleon', hull: 340, guns: 16, gunDamage: 6, speed: 38, score: 1500, sprite: 'boss', width: 520, loot: 6, weak: 'Grape sweeps her decks' },
+  sloop: { name: 'Sloop', hull: 42, guns: 4, gunDamage: 4, speed: 95, score: 120, sprite: 'brig', width: 230, loot: 2, crew: 22, weak: ['Thin hull, thinner courage —', 'one broadside and she drinks the sea.'] },
+  brig: { name: 'Brigantine', hull: 95, guns: 8, gunDamage: 5, speed: 62, score: 260, sprite: 'brig', width: 330, loot: 3, crew: 38, weak: ['Eight guns, and a captain who', 'never surrenders. Sink her, then.'] },
+  boss: { name: 'Galleon', hull: 340, guns: 16, gunDamage: 6, speed: 38, score: 1500, sprite: 'boss', width: 520, loot: 6, crew: 64, weak: ['Sixteen guns and a black heart —', 'grape her decks before she breaks you.'] },
 };
 
 // Wave compositions (wave 6 is always the boss).
 export const WAVES = [
-  { foes: ['sloop', 'sloop', 'sloop'], note: 'Three sloops on the horizon' },
-  { foes: ['sloop', 'brig', 'sloop'], note: 'A brigantine among the sloops' },
-  { foes: ['brig', 'sloop', 'brig', 'sloop'], note: 'Two brigantines, guns run out' },
-  { foes: ['brig', 'brig', 'sloop', 'sloop', 'sloop'], note: 'The Widow sends her pack' },
-  { foes: ['brig', 'sloop', 'brig', 'brig', 'sloop'], note: 'Her whole squadron' },
-  { foes: ['boss', 'sloop', 'sloop'], note: 'Sink the Iron Maw — win the Reach' },
+  { foes: ['sloop', 'sloop', 'sloop'], note: 'Three sloops, and they want your gold.' },
+  { foes: ['sloop', 'brig', 'sloop'], note: 'A brigantine sails with the sloops.' },
+  { foes: ['brig', 'sloop', 'brig', 'sloop'], note: 'Two brigantines — the Widow is angry.' },
+  { foes: ['brig', 'brig', 'sloop', 'sloop', 'sloop'], note: "The Widow's pack — hold the line." },
+  { foes: ['brig', 'sloop', 'brig', 'brig', 'sloop'], note: 'Her whole squadron — make it count.' },
+  { foes: ['boss', 'sloop', 'sloop'], note: 'Sink the Iron Maw — or feed the sharks.' },
 ];
 
 // The four hunting grounds on the chart. Picking one shapes the next wave.
 // Each ground carries its own two-line note for its card — never a shared line.
 export const GROUNDS = [
-  { id: 'shoals', name: 'CORAL SHOALS', x: 0.24, y: 0.30, foes: 'sloops', wind: 'light', loot: '+loot', blurb: 'Shallow water, quick sloops, rich wrecks.', note: ['Wrecks lie thick on the coral —', 'sail slow, and take the gold home.'] },
+  { id: 'shoals', name: 'CORAL SHOALS', x: 0.24, y: 0.30, foes: 'sloops', wind: 'light', loot: '+loot', blurb: 'Shallow water, quick sloops, wrecks fat with gold.', note: ['Wrecks lie thick on the coral —', 'sail slow, and take the gold home.'] },
   { id: 'teeth', name: "WIDOW'S TEETH", x: 0.62, y: 0.24, foes: 'brigantines', wind: 'strong', loot: 'normal', blurb: 'Sharp rocks, hard wind, the Widow hunts here.', note: ['The rocks bite hulls that hurry —', 'hard wind, hard fighting, hard prizes.'] },
   { id: 'rest', name: "GULL'S REST", x: 0.30, y: 0.66, foes: 'mixed', wind: 'calm', loot: '+repair', blurb: 'Calm water, mixed sails, driftwood repairs.', note: ['Gulls nest where the guns fall silent —', 'driftwood and calm water mend a hull.'] },
   { id: 'lair', name: "MAW'S LAIR", x: 0.68, y: 0.68, foes: 'the boss', wind: 'wild', loot: 'rich', blurb: 'Deep black water. The Iron Maw waits.', note: ["Black water hides the Maw's wake —", 'only the bold sail in; few sail out.'] },
+];
+
+// The port that serves each hunting ground. The harbour between waves is
+// this port: its market, its tavern, its shipyard, its contract board.
+export const PORTS = {
+  shoals: { name: 'PEARL JETTY', faction: 'The Salt Merchants', blurb: 'A bright little port on the coral — rich markets, fat convoys, sharp captains.' },
+  teeth: { name: 'BLACKROCK QUAY', faction: 'The Free Captains', blurb: 'A hard port for hard men — cheap hands, dear rum, and no questions asked.' },
+  rest: { name: 'GULLHAVEN', faction: 'The Tidewardens', blurb: 'A quiet harbour under white cliffs — safe roads, stiff tolls, honest scales.' },
+  lair: { name: 'THE LAST LIGHT', faction: 'The Coral Charter', blurb: 'The last lit windows before the black water. The Maw waits beyond them.' },
+};
+
+// Market goods: base price per tonne. A port's real price is a stable hash
+// of port + good, so every port trades differently and the numbers are
+// always the same when you come back.
+export const GOODS = [
+  { id: 'rum', name: 'Rum', base: 20 },
+  { id: 'coffee', name: 'Coffee', base: 26 },
+  { id: 'silk', name: 'Silk', base: 68 },
+  { id: 'iron', name: 'Iron', base: 38 },
+  { id: 'timber', name: 'Timber', base: 16 },
+  { id: 'tea', name: 'Tea', base: 32 },
+];
+
+// Shipyard refits: each level is bought once, with a real effect on the ship.
+export const REFITS = [
+  { id: 'guns', name: 'Long Guns', desc: '+2 balls in every broadside', price: 220, max: 3 },
+  { id: 'plating', name: 'Oak Plating', desc: '+60 hull, and she takes a beating', price: 200, max: 3 },
+  { id: 'canvas', name: 'Fine Canvas', desc: '+8% speed under any wind', price: 180, max: 3 },
+  { id: 'hold', name: 'Deep Hold', desc: '+10 tonnes of cargo room', price: 150, max: 3 },
+];
+
+// Contracts on the harbour board. Sign up to two; they pay the moment their
+// condition is met, wherever you are.
+export const CONTRACTS = [
+  { id: 'sloops', name: 'THREE SLOOPS BY DAWN', kind: 'sink-sloop', need: 3, reward: 300, desc: 'Put three sloops on the bottom.' },
+  { id: 'widow', name: "THE WIDOW'S HEAD", kind: 'sink-brig', need: 1, reward: 450, desc: 'Sink a brigantine — any brigantine.' },
+  { id: 'hold', name: 'A FULL HOLD', kind: 'hold', need: 15, reward: 350, desc: 'Sail with 15 tonnes in the hold.' },
+  { id: 'five', name: 'NO QUARTER GIVEN', kind: 'sink-any', need: 5, reward: 500, desc: 'Sink five foes. No questions asked.' },
+];
+
+// Boarding moves: volley beats charge, charge beats hold, hold beats volley.
+export const BOARDING_MOVES = [
+  { id: 'volley', key: '1', name: 'Musket Volley', beats: 'Beats a Charge' },
+  { id: 'charge', key: '2', name: 'Cutlass Charge', beats: 'Beats Hold the Rail' },
+  { id: 'hold', key: '3', name: 'Hold the Rail', beats: 'Beats a Volley' },
 ];
 
 // Wind points: name (the direction it comes FROM), angle (radians, the

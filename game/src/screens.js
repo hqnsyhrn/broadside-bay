@@ -50,13 +50,13 @@ export function renderTitle(ctx, sprites, state, t) {
   ctx.shadowColor = 'rgba(0,0,0,0.7)';
   ctx.shadowBlur = 5;
   ctx.fillText('Frigate THE RED JACKDAW · Capt. Anselm Vane · the Turquoise Reach', 640, 210);
-  ctx.fillText('Six waves. Five hunting grounds. One galleon to sink: THE IRON MAW.', 640, 238);
+  ctx.fillText('Six waves. Board the crippled, trade in every port — and sink THE IRON MAW.', 640, 238);
   ctx.font = `700 22px ${SERIF}`;
   ctx.fillStyle = '#ffd76a';
   ctx.fillText('Press ENTER to sail', 640, 690);
   ctx.font = `400 15px ${SANS}`;
   ctx.fillStyle = '#f6ead0';
-  ctx.fillText('← → sail · ↑ ↓ change lane · Space fire a broadside · 1/2/3 shot · Shift brace · P pause · M mute', 640, 726);
+  ctx.fillText('← → sail · ↑ ↓ steer · Space fire a broadside · 1/2/3 shot · Shift brace · B board her · P pause · M mute', 640, 726);
   if (state.best > 0) {
     ctx.font = `700 16px ${SANS}`;
     ctx.fillText(`Best score ${state.best}`, 640, 756);

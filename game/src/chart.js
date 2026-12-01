@@ -127,7 +127,7 @@ export function renderChart(ctx, state, t) {
   ctx.font = `400 14px ${SANS}`;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f6ead0';
-  ctx.fillText(`Score ${Math.floor(state.score)} · Gold ${state.player.gold} · Hull ${Math.ceil(state.player.hull)}/${state.player.hullMax} · Hold ${state.player.hold}/${GAME.holdMax} t`, 640, 763);
-  ctx.fillText('M — back to the helm without picking (sails to the Shoals)', 640, 785);
+  ctx.fillText(`Score ${Math.floor(state.score)} · Gold ${state.player.gold} · Hull ${Math.ceil(state.player.hull)}/${state.player.hullMax} · Hold ${state.player.hold}/${state.player.holdMax} t · Day ${state.day}`, 640, 763);
+  ctx.fillText('M — sail to the Shoals without picking', 640, 785);
   ctx.restore();
 }

@@ -1,9 +1,11 @@
 // BROADSIDE BAY — boot, game loop and screen router.
 // Canvas 1280x800, scaled to the window. Fully offline, no network.
 
-import { freshState, update, handleGlobalKeys, chartPick, loadBest } from './state.js';
+import { freshState, update, handleGlobalKeys, chartPick, loadBest, setSail, endBoarding, resolveBoardingRound } from './state.js';
 import { renderBattle } from './render.js';
 import { renderChart, chartGroundBoxes } from './chart.js';
+import { renderBoarding, boardingButtons } from './boarding.js';
+import { renderHarbour, harbourButtons, harbourClick } from './harbour.js';
 import { renderTitle, renderVictory, renderGameOver } from './screens.js';
 import { loadSprites } from './sprites.js';
 import { attachInput, consumeClick, endFrame, wasPressed } from './input.js';
@@ -59,6 +61,32 @@ function handleChartClick() {
   }
 }
 
+function handleBoardingClick() {
+  const click = consumeClick();
+  if (!click) return;
+  for (const box of boardingButtons()) {
+    if (click.x >= box.x && click.x <= box.x + box.w && click.y >= box.y && click.y <= box.y + box.h) {
+      if (box.id === 'cut') {
+        endBoarding(state, 'run');
+      } else if (box.id.startsWith('move-')) {
+        resolveBoardingRound(state, Number(box.id.slice(5)));
+      }
+      return;
+    }
+  }
+}
+
+function handleHarbourClick() {
+  const click = consumeClick();
+  if (!click) return;
+  for (const box of harbourButtons(state)) {
+    if (click.x >= box.x && click.x <= box.x + box.w && click.y >= box.y && click.y <= box.y + box.h) {
+      harbourClick(state, box.id);
+      return;
+    }
+  }
+}
+
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -72,6 +100,11 @@ function frame(now) {
     if (wasPressed('3')) chartPick(state, 2);
     if (wasPressed('4')) chartPick(state, 3);
     if (wasPressed('m') || wasPressed('enter')) chartPick(state, 0);
+  } else if (state.screen === 'boarding') {
+    handleBoardingClick();
+  } else if (state.screen === 'harbour') {
+    handleHarbourClick();
+    if (wasPressed('f') || wasPressed('enter')) setSail(state);
   }
   if (!state.paused) update(state, dt);
 
@@ -79,6 +112,8 @@ function frame(now) {
   if (state.screen === 'title') renderTitle(ctx, sprites, state, t);
   else if (state.screen === 'battle') renderBattle(ctx, sprites, state, t);
   else if (state.screen === 'chart') renderChart(ctx, state, t);
+  else if (state.screen === 'boarding') renderBoarding(ctx, sprites, state, t);
+  else if (state.screen === 'harbour') renderHarbour(ctx, sprites, state, t);
   else if (state.screen === 'victory') renderVictory(ctx, sprites, state, t);
   else if (state.screen === 'over') renderGameOver(ctx, sprites, state, t);
 

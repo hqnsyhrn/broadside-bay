@@ -13,6 +13,7 @@ export const SPRITE_FILES = {
   brig: 'assets/media-generation-enemy-brigantine-0-e0d695a6-9acd-4190-a805-b1b5ec191c8a.webp',
   boss: 'assets/media-generation-boss-galleon-0-e4f84eb8-5176-4fd7-957f-c031045c4da5.webp',
   sea: 'assets/media-generation-sea-backdrop-0-cd16a0b1-b892-4106-b5fd-b87c565f6a3b.webp',
+  harbour: 'assets/media-generation-harbour-scene-0-7c90126c-c912-412c-b95d-b7b0d5041df4.webp',
 };
 
 function isKeyPixel(r, g, b, key) {
@@ -110,8 +111,8 @@ export async function loadSprites() {
   const sprites = {};
   for (const [name, file] of Object.entries(SPRITE_FILES)) {
     const img = await loadImage(file);
-    if (name === 'sea') {
-      sprites.sea = img;
+    if (name === 'sea' || name === 'harbour') {
+      sprites[name] = img;
       continue;
     }
     const green = keyOut(img, KEY_GREEN);

@@ -9,16 +9,20 @@ water, take their loot, and mind the weight of your hold.
 ## How to play
 
 - `←` `→` sail (the ship has inertia; the wind pushes her)
-- `↑` `↓` change lane (three lanes of open water)
+- `↑` `↓` steer up and down through open water (no lanes — the sea is yours)
 - `Space` fire a broadside at the nearest enemy
 - `1` round shot · `2` chain shot (tears sails, slows her) · `3` grape shot (sweeps every deck in reach)
 - `Shift` brace — half damage, half speed
+- `B` board a crippled enemy close by — musket volley, cutlass charge, hold the rail
 - `P` pause · `M` mute · `R` sail again after victory or defeat
 
 Between waves, the chart opens: pick one of four hunting grounds — Coral
-Shoals, Widow's Teeth, Gull's Rest, Maw's Lair — and the next wave sails
-there. Sunk enemies drop gold and repairs; every tonne in the hold costs
-speed.
+Shoals, Widow's Teeth, Gull's Rest, Maw's Lair — and the harbour of that
+ground waits. In the harbour: trade cargo in the market, hire hands and an
+officer in the tavern, refit the ship and repair her hull in the shipyard,
+and sign contracts on the board. Then set sail — a day passes, and the crew
+is paid their wages. Sunk enemies drop gold and repairs; every tonne in the
+hold costs speed.
 
 ## Build
 

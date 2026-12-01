@@ -6,7 +6,8 @@
 // lookout, an enemy dossier, a mission panel, and a shot guide — every
 // corner carries information and an explanation of a system.
 
-import { AMMO, COLOURS as C, FOES, GAME, LANES, WAVES, WINDS } from './config.js';
+import { AMMO, COLOURS as C, FOES, GAME, SEA, WAVES, WINDS } from './config.js';
+import { boardableFoe } from './state.js';
 import { drawShip } from './sprites.js';
 
 const SERIF = 'Georgia, "Times New Roman", serif';
@@ -93,7 +94,7 @@ function drawArc(ctx, fromX, fromY, toX, toY, ready, label) {
 }
 
 function drawDebris(ctx, t) {
-  // [x, y, kind, phase, size]. All below the lanes, clear of the FIRE and
+  // [x, y, kind, phase, size]. All in the sea band, clear of the FIRE and
   // ammo buttons (x >= 880, y >= 680) and of the controls hint (y 786).
   const DEBRIS = [
     [150, 705, 'barrel', 0.0, 1.0], [520, 748, 'barrel', 1.1, 1.0],
@@ -232,8 +233,8 @@ function drawWindCompass(ctx, state, t) {
   const againstArrow = windPush > 0 ? '←' : '→';
   ctx.font = `400 12px ${SANS}`;
   ctx.fillStyle = C.ink;
-  ctx.fillText(`${withArrow} with the wind +${withPct}%`, cx, 184);
-  ctx.fillText(`${againstArrow} against it -${againstPct}%`, cx, 202);
+  ctx.fillText(`${withArrow} fair wind +${withPct}% — she flies`, cx, 184);
+  ctx.fillText(`${againstArrow} head wind -${againstPct}% — she labours`, cx, 202);
   ctx.restore();
 }
 
@@ -256,13 +257,13 @@ function drawLookout(ctx, state) {
   ctx.fillText('LOOKOUT', 32, 262);
   ctx.font = `400 13px ${SANS}`;
   ctx.fillStyle = C.ink;
-  ctx.fillText(`Sails in sight: ${live.length}`, 32, 284);
-  ctx.fillText(nearest ? `Nearest: ${nearest.name} · ${Math.abs(Math.round(nearest.x - state.player.x))} yd` : 'No foe in sight yet', 32, 304);
+  ctx.fillText(`Sails in sight: ${live.length} — all hungry.`, 32, 284);
+  ctx.fillText(nearest ? `Nearest: ${nearest.name} · ${Math.abs(Math.round(nearest.x - state.player.x))} yd` : 'No foe in sight yet — keep her ready.', 32, 304);
   ctx.restore();
 }
 
 // Enemy dossier: who the targeted foe is, her guns and hull, what she is
-// worth, and what hurts her.
+// worth, and what hurts her — in the captain's words, numbers and all.
 function drawDossier(ctx, state) {
   const nearest = nearestLiveFoe(state);
   panel(ctx, 16, 652, 272, 124);
@@ -285,13 +286,16 @@ function drawDossier(ctx, state) {
   ctx.fillText(`DOSSIER · ${nearest.name}`, 32, 674);
   ctx.font = `400 13px ${SANS}`;
   ctx.fillStyle = C.ink;
-  ctx.fillText(`${def.name} · ${def.guns} guns · speed ${Math.round(nearest.speed)}`, 32, 696);
-  bar(ctx, 32, 708, 150, 10, nearest.hull / nearest.hullMax, nearest.hull < nearest.hullMax * 0.3 ? C.red : '#7fae3a');
+  ctx.fillText(`${def.name} · ${def.guns} guns · speed ${Math.round(nearest.speed)}`, 32, 694);
+  bar(ctx, 32, 702, 150, 10, nearest.hull / nearest.hullMax, nearest.hull < nearest.hullMax * 0.3 ? C.red : '#7fae3a');
   ctx.textAlign = 'right';
-  ctx.fillText(`Hull ${Math.ceil(nearest.hull)}/${nearest.hullMax}`, 272, 717);
+  ctx.fillText(`Hull ${Math.ceil(nearest.hull)}/${nearest.hullMax}`, 272, 711);
   ctx.textAlign = 'left';
-  ctx.fillText(`Worth ${def.score} · drops ${def.loot} loot`, 32, 740);
-  ctx.fillText(def.weak, 32, 760);
+  ctx.fillText(`Worth ${def.score} — and her hold besides.`, 32, 732);
+  ctx.font = `italic 400 13px ${SERIF}`;
+  ctx.fillStyle = C.inkSoft;
+  ctx.fillText(def.weak[0], 32, 752);
+  ctx.fillText(def.weak[1], 32, 770);
   ctx.restore();
 }
 
@@ -308,21 +312,23 @@ function drawMission(ctx, state) {
   ctx.fillText(`MISSION — WAVE ${state.wave} OF 6`, 320, 674);
   ctx.font = `400 13px ${SANS}`;
   ctx.fillStyle = C.ink;
-  ctx.fillText(`Sink every foe — ${left} left`, 320, 696);
-  ctx.fillText(`Sunk: ${state.kills} · Loot: sail over gold`, 320, 716);
-  ctx.fillText(state.wave >= 6 ? 'Win: sink THE IRON MAW — now!' : 'Win: sink THE IRON MAW in wave 6', 320, 736);
+  ctx.fillText(`Sink them all — ${left} still afloat.`, 320, 694);
+  ctx.fillText(`Sunk: ${state.kills} · Sail over gold to take it.`, 320, 712);
+  ctx.fillText(state.wave >= 6 ? 'Sink the Iron Maw — the Reach is yours.' : 'The Iron Maw waits in wave 6.', 320, 730);
   ctx.font = `italic 400 13px ${SERIF}`;
   ctx.fillStyle = C.inkSoft;
   // Guard: never let the quoted wave note run past the panel edge.
   const quote = `“${waveNote}”`;
   if (ctx.measureText(quote).width > 240) ctx.font = `italic 400 12px ${SERIF}`;
-  ctx.fillText(quote, 320, 758);
+  ctx.fillText(quote, 320, 752);
   ctx.restore();
 }
 
 // Shot guide: every ammo kind with what it does, the loaded one lit up.
+// The panel is 272 wide, so the notes here are the short form — the full
+// captain's line lives in the crew & cargo panel instead.
 function drawShotGuide(ctx, state) {
-  const SHORT = { ROUND: 'full hull damage', CHAIN: 'tears sails, slows her', GRAPE: 'sweeps every deck' };
+  const SHORT = { ROUND: 'breaks hulls', CHAIN: 'tears sails', GRAPE: 'sweeps decks' };
   panel(ctx, 592, 652, 288, 124);
   ctx.save();
   ctx.textAlign = 'left';
@@ -354,12 +360,12 @@ function drawCrewCargo(ctx, state) {
   ctx.fillText('CREW & CARGO', 912, 40);
   ctx.font = `400 13px ${SANS}`;
   ctx.fillStyle = C.ink;
-  ctx.fillText(`Crew ${p.crew}/118 hands`, 912, 62);
-  ctx.fillText(`Hold ${p.hold}/${GAME.holdMax} t · weight costs -${Math.round(Math.min(40, p.hold * 1.5))}% speed`, 912, 82);
-  ctx.fillText(`Gold ${p.gold} doubloons`, 912, 102);
-  ctx.fillText(`Ammo ${AMMO[p.ammo].name} · ${AMMO[p.ammo].note}`, 912, 122);
+  ctx.fillText(`Crew ${p.crew}/118 hands — all worth their salt`, 912, 62);
+  ctx.fillText(`Hold ${p.hold}/${p.holdMax} t — every tonne drags her down`, 912, 82);
+  ctx.fillText(`Gold ${p.gold} doubloons — the crew's share and yours`, 912, 102);
+  ctx.fillText(`Ammo ${AMMO[p.ammo].name} — ${AMMO[p.ammo].note.toLowerCase()}`, 912, 122);
   // Hold bar.
-  bar(ctx, 912, 132, 336, 12, p.hold / GAME.holdMax, C.gold);
+  bar(ctx, 912, 132, 336, 12, p.hold / p.holdMax, C.gold);
   ctx.restore();
   // Hull bar under the panel.
   panel(ctx, 896, 174, 368, 52);
@@ -403,7 +409,7 @@ function drawMiniChart(ctx, state) {
   for (const f of state.foes) {
     if (f.sinking > 0) continue;
     const fx = cx - 40 + ((f.x + 160) / 1300) * 80;
-    const fy = cy - 30 + f.lane * 30;
+    const fy = cy - 30 + ((f.y - SEA.top) / (SEA.bottom - SEA.top)) * 60;
     ctx.beginPath(); ctx.arc(fx, fy, 4, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
@@ -520,7 +526,7 @@ export function renderBattle(ctx, sprites, state, t) {
 
   // Floating loot.
   for (const loot of state.loot) {
-    const y = LANES[loot.lane] + 46 + Math.sin(t * 2 + loot.t) * 4;
+    const y = loot.y + 46 + Math.sin(t * 2 + loot.t) * 4;
     ctx.save();
     ctx.fillStyle = loot.kind === 'gold' ? C.gold : '#8fe3a0';
     ctx.strokeStyle = C.panelEdge;
@@ -536,11 +542,11 @@ export function renderBattle(ctx, sprites, state, t) {
     ctx.restore();
   }
 
-  // Foes, nearest lane last so the front ship overlaps.
-  const foes = [...state.foes].sort((a, b) => a.lane - b.lane);
+  // Foes, lowest on the water last so the front ship overlaps.
+  const foes = [...state.foes].sort((a, b) => a.y - b.y);
   for (const foe of foes) {
     const def = { sloop: 230, brig: 330, boss: 520 }[foe.kind];
-    const y = LANES[foe.lane];
+    const y = foe.y;
     ctx.save();
     ctx.globalAlpha = foe.alpha * (foe.scale < 0.6 ? 0.75 : 1);
     const sprite = foe.kind === 'boss' ? sprites.boss : sprites.brig;
@@ -574,7 +580,7 @@ export function renderBattle(ctx, sprites, state, t) {
   const wind = WINDS[state.wind.index];
   const heel = Math.cos(wind.angle) * 0.05 + p.vx * 0.00012;
   if (sprites.player) {
-    drawShip(ctx, sprites.player, p.x, LANES[p.lane], 420, 1, t, { phase: 0, heel });
+    drawShip(ctx, sprites.player, p.x, p.y, 420, 1, t, { phase: 0, heel });
   }
   // Her name tag sits above the top of her sails, by the sprite's aspect,
   // and never slides under the right-hand panels when she sails right.
@@ -586,14 +592,14 @@ export function renderBattle(ctx, sprites, state, t) {
   ctx.fillStyle = '#fff3c4';
   ctx.shadowColor = 'rgba(0,0,0,0.7)';
   ctx.shadowBlur = 4;
-  ctx.fillText('FRIGATE · THE RED JACKDAW', tagX, LANES[p.lane] - shipH * 0.92 - 12);
+  ctx.fillText('FRIGATE · THE RED JACKDAW', tagX, p.y - shipH * 0.92 - 12);
   ctx.restore();
 
   // Cannon arc to the nearest foe — the firing solution, drawn on the water.
   const target = state.foes.find((f) => f.sinking <= 0);
   if (target) {
     const nearest = state.foes.filter((f) => f.sinking <= 0).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
-    drawArc(ctx, p.x - 60, LANES[p.lane] - 24, nearest.x + 30, LANES[nearest.lane] - 16, p.reload <= 0,
+    drawArc(ctx, p.x - 60, p.y - 24, nearest.x + 30, nearest.y - 16, p.reload <= 0,
       `PORT CANNON ARC · ${AMMO[p.ammo].name} SHOT`);
   }
 
@@ -673,6 +679,26 @@ export function renderBattle(ctx, sprites, state, t) {
     ctx.restore();
   }
 
+  // Boarding callout: a foe crippled and close enough to take by the sword.
+  const boardable = boardableFoe(state);
+  if (boardable) {
+    const label = `B — BOARD HER! ${boardable.name} is crippled and close — take her by the sword`;
+    ctx.save();
+    ctx.font = `700 15px ${SANS}`;
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = 'rgba(20,10,0,0.72)';
+    ctx.strokeStyle = C.arc;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(640 - tw / 2 - 12, 613, tw + 24, 26, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd76a';
+    ctx.fillText(label, 640, 631);
+    ctx.restore();
+  }
+
   // HUD: compass (with the wind effect), crew & cargo, mini-chart,
   // fire + ammo — plus the explanation panels: lookout, dossier,
   // mission and shot guide along the bottom strip.
@@ -704,7 +730,7 @@ export function renderBattle(ctx, sprites, state, t) {
   ctx.fillStyle = 'rgba(246,234,208,0.9)';
   ctx.shadowColor = 'rgba(0,0,0,0.7)';
   ctx.shadowBlur = 4;
-  ctx.fillText('← → sail · ↑ ↓ lane · Space fire · 1/2/3 shot · Shift brace', 16, 786);
+  ctx.fillText('← → sail · ↑ ↓ steer · Space fire · 1/2/3 shot · Shift brace · B board her', 16, 786);
   ctx.restore();
 
   drawBanner(ctx, state);

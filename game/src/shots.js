@@ -3,7 +3,7 @@
 // frozen at a moment that shows the game at its best. The screenshots are
 // real renders of these states, never edited.
 
-import { FOES } from './config.js';
+import { CONTRACTS, FOES, PORTS } from './config.js';
 import { freshState } from './state.js';
 
 function baseBattle(wave, score, kills) {
@@ -17,9 +17,9 @@ function baseBattle(wave, score, kills) {
   return s;
 }
 
-function foe(kind, name, x, lane, hull, hullMax, scale = 1) {
+function foe(kind, name, x, y, hull, hullMax, scale = 1) {
   return {
-    kind, name, lane, x, targetX: x,
+    kind, name, y, x, targetX: x,
     hull, hullMax,
     reload: 2.0, speed: FOES[kind].speed, scale, slowT: 0, phase: 1.3,
     sinking: 0, alpha: 1,
@@ -29,17 +29,18 @@ function foe(kind, name, x, lane, hull, hullMax, scale = 1) {
 function shotCover() {
   const s = baseBattle(3, 1240, 5);
   s.player.x = 700;
-  s.player.lane = 1;
+  s.player.y = 478;
   s.player.hull = 402;
   s.player.gold = 340;
   s.player.hold = 12;
+  s.player.cargo = { rum: 5, coffee: 3, silk: 2, iron: 2, timber: 0, tea: 0 };
   s.player.crew = 96;
   s.player.reload = 0;
   s.player.ammo = 0;
   s.wind = { index: 4, strength: 18, timer: 14, veerIn: 14 };
   s.foes = [
-    foe('brig', 'THE PALE WIDOW', 380, 1, 95, 95),
-    foe('sloop', 'Sloop', 60, 0, 42, 42, 0.38),
+    foe('brig', 'THE PALE WIDOW', 380, 478, 95, 95),
+    foe('sloop', 'Sloop', 60, 368, 42, 42, 0.38),
   ];
   // A broadside mid-flight toward the brigantine.
   for (let i = 0; i < 7; i++) {
@@ -56,43 +57,68 @@ function shotCover() {
   );
   s.floats.push({ x: 380, y: 330, text: '-127 HULL', color: '#ffd76a', t: 0.3, max: 1.4 });
   s.loot = [
-    { kind: 'gold', x: 560, lane: 2, t: 1.2 },
-    { kind: 'repair', x: 640, lane: 2, t: 2.4 },
+    { kind: 'gold', x: 560, y: 588, t: 1.2 },
+    { kind: 'repair', x: 640, y: 588, t: 2.4 },
   ];
   s.banner = { text: 'BROADSIDE! 12 GUNS · 9 HITS', sub: 'The Pale Widow reels — her hull is open', t: 0.5, max: 3.2 };
   return s;
 }
 
-function shotBattle() {
-  const s = baseBattle(2, 620, 2);
-  s.player.x = 760;
-  s.player.lane = 0;
-  s.player.hull = 448;
-  s.player.gold = 150;
-  s.player.hold = 6;
-  s.player.reload = 1.1;
-  s.player.ammo = 1;
-  s.wind = { index: 0, strength: 12, timer: 9, veerIn: 9 };
-  s.foes = [
-    foe('brig', 'THE PALE WIDOW', 430, 0, 70, 95),
-    foe('sloop', 'Sloop', 300, 2, 30, 42),
-  ];
-  // The brigantine fires back; her balls arc toward the player's old lane.
-  for (let i = 0; i < 3; i++) {
-    s.balls.push({
-      fromPlayer: false, ammo: 'round', damage: 5,
-      sx: 460, sy: 350, tx: 740 + i * 20, ty: 368,
-      t: 0.5 + i * 0.05, dur: 1.6, target: null, targetLane: 0,
-    });
-  }
-  s.particles.push(
-    { kind: 'splash', x: 700, y: 380, vx: 0, vy: -30, t: 0.2, max: 0.9, size: 10 },
-    { kind: 'smoke', x: 460, y: 350, vx: 20, vy: -25, t: 0.3, max: 1.2, size: 16 },
-  );
-  s.floats.push({ x: 430, y: 320, text: '-31 HULL', color: '#ffd76a', t: 0.4, max: 1.4 });
+// The boarding action: the Pale Widow crippled, grappled, round 2 under way.
+function shotBoarding() {
+  const s = baseBattle(3, 1240, 5);
+  s.player.x = 700;
+  s.player.y = 478;
+  s.player.hull = 402;
+  s.player.gold = 340;
+  s.player.hold = 12;
+  s.player.crew = 96;
+  s.player.reload = 0;
+  s.player.ammo = 0;
+  s.player.morale = 82;
+  s.wind = { index: 4, strength: 18, timer: 14, veerIn: 14 };
+  const foeShip = foe('brig', 'THE PALE WIDOW', 380, 478, 28, 95);
+  s.foes = [foeShip];
+  s.board = {
+    foe: foeShip,
+    round: 2,
+    our: 84,
+    foeHands: 22,
+    log: [
+      'Round 1: our Musket Volley breaks their Cutlass Charge — we lose 3, they lose 9.',
+      'Round 2: pick a move — volley beats charge, charge beats hold, hold beats volley.',
+    ],
+  };
+  s.screen = 'boarding';
   return s;
 }
 
+// The harbour: Pearl Jetty, market full, one contract signed, refits started.
+function shotHarbour() {
+  const s = freshState();
+  s.screen = 'harbour';
+  s.wave = 3;
+  s.score = 1240;
+  s.kills = 5;
+  s.best = 1840;
+  s.day = 12;
+  s.ground = 'shoals';
+  s.port = PORTS.shoals;
+  s.player.gold = 340;
+  s.player.hull = 402;
+  s.player.hold = 12;
+  s.player.cargo = { rum: 5, coffee: 3, silk: 2, iron: 2, timber: 0, tea: 0 };
+  s.player.crew = 96;
+  s.player.morale = 82;
+  s.player.guns = 1;
+  s.player.sails = 1;
+  s.contracts = [{ ...CONTRACTS[0], have: 1 }];
+  s.chartNote = 'Wave 3 cleared — the harbour waits, and so does the next wave.';
+  s.wind = { index: 4, strength: 18, timer: 14, veerIn: 14 };
+  return s;
+}
+
+// The chart between waves (used by the tests; not one of the 4 screenshots).
 function shotChart() {
   const s = freshState();
   s.screen = 'chart';
@@ -111,16 +137,17 @@ function shotChart() {
 function shotBoss() {
   const s = baseBattle(6, 3120, 11);
   s.player.x = 700;
-  s.player.lane = 1;
+  s.player.y = 478;
   s.player.hull = 310;
   s.player.gold = 980;
   s.player.hold = 22;
+  s.player.cargo = { rum: 8, coffee: 5, silk: 4, iron: 3, timber: 2, tea: 0 };
   s.player.reload = 0;
   s.player.ammo = 2;
   s.wind = { index: 3, strength: 22, timer: 7, veerIn: 7 };
   s.foes = [
-    foe('boss', 'THE IRON MAW', 420, 1, 218, 340),
-    foe('sloop', 'Sloop', 240, 2, 42, 42, 0.8),
+    foe('boss', 'THE IRON MAW', 420, 478, 218, 340),
+    foe('sloop', 'Sloop', 240, 588, 42, 42, 0.8),
   ];
   for (let i = 0; i < 10; i++) {
     s.balls.push({
@@ -134,14 +161,15 @@ function shotBoss() {
     { kind: 'fire', x: 430, y: 430, vx: 0, vy: -25, t: 0.1, max: 0.9, size: 18 },
     { kind: 'fire', x: 470, y: 450, vx: 0, vy: -20, t: 0.2, max: 0.9, size: 12 },
   );
-  s.floats.push({ x: 420, y: 350, text: '-86 HULL', color: '#ffd76a', t: 0.3, max: 1.4 });
+  s.floats.push({ x: 420, y: 300, text: '-86 HULL', color: '#ffd76a', t: 0.3, max: 1.4 });
   s.banner = { text: 'MAST DOWN!', sub: 'The Iron Maw loses her topmast — she cannot run', t: 0.5, max: 3.2 };
   return s;
 }
 
 export function shotState(name) {
   if (name === 'cover') return shotCover();
-  if (name === 'battle') return shotBattle();
+  if (name === 'boarding') return shotBoarding();
+  if (name === 'harbour') return shotHarbour();
   if (name === 'chart') return shotChart();
   if (name === 'boss') return shotBoss();
   return null;
